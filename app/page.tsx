@@ -25,7 +25,7 @@ import { IDENTITE } from "@/lib/policy-privacy";
 import { isDownloadable, isService } from "@/lib/product-kind";
 import type { ProductCardLabels } from "@/components/product-card";
 import { siteUrl } from "@/lib/site-url";
-import { allocateHomeRows, catalogueDemarre, classesRangee, preuveVendeurs, rangeeVisible, titreSelection, vendeursAffichables } from "@/lib/home-sections";
+import { allocateHomeRows, catalogueDemarre, classesRangee, preuveVendeurs, rangeeRubriquesVisible, rangeeVisible, titreSelection, vendeursAffichables } from "@/lib/home-sections";
 import { TitreAccent } from "@/components/titre-accent";
 import { offresFlashVitrine, type FlashVitrine } from "@/lib/flash";
 import { VentesFlash } from "@/components/ventes-flash";
@@ -317,7 +317,10 @@ export default async function HomePage() {
         </div>
         <MarketplaceStatus lang={lang} />
 
-        {categories.length > 0 && (
+        {/* Une seule rubrique : sa pastille mènerait au même contenu que « Tout
+            voir ». Sur mobile, le catalogue reste à portée par le bouton de la
+            bannière, « Tout voir » et la barre du bas (« Rayons »). */}
+        {rangeeRubriquesVisible(categories.length) && (
           <nav className="home-discovery-nav mx-auto max-w-6xl px-5" aria-label={t(lang, "home.explore")}>
             <span className="home-eyebrow">{t(lang, "home.explore")}</span>
             <div className="home-category-links">
@@ -428,8 +431,10 @@ export default async function HomePage() {
                 </li>
               ))}
             </ol>
+            {/* « Pour acheter » suit les trois étapes qu'il prolonge : laissé hors
+                du repli, il restait seul sous « Voir les trois étapes + ». */}
+            <Link href="/aide#comment" className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-cloud underline underline-offset-4">{t(lang, "home.how.buy")}</Link>
             </details>
-            <Link href="/aide#comment" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-cloud underline underline-offset-4">{t(lang, "home.how.buy")}</Link>
           </div>
         </section>
 

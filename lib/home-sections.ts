@@ -28,6 +28,20 @@ export const SEUIL_RANGEE_DESKTOP = 6;
 /** « Meilleurs vendeurs » : trois vendeurs ayant chacun au moins une vente PAYÉE. */
 export const SEUIL_VENDEURS = 3;
 
+/**
+ * « Explorer les offres » : deux rubriques au moins. Mesuré le 2026-11-28 sur
+ * zabelie.com : avec une seule rubrique, la rangée n'offrait qu'une pastille,
+ * qui menait au même contenu que « Tout voir ». Sur mobile, cette rangée tient
+ * lieu de barre de rubriques (masquée sur l'accueil, `app/home-discovery.css`) ;
+ * sans elle, le catalogue reste atteint par le bouton de la bannière, « Tout
+ * voir » de la sélection et « Rayons » dans la barre du bas.
+ */
+export const SEUIL_RUBRIQUES = 2;
+
+export function rangeeRubriquesVisible(nombre: number): boolean {
+  return nombre >= SEUIL_RUBRIQUES;
+}
+
 export function rangeeVisible(nombre: number, primary = false): boolean {
   return primary ? nombre > 0 : nombre >= SEUIL_RANGEE;
 }
