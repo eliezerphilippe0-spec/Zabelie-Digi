@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { appelSession } from "@/lib/appel-session";
+import { poserIntentionPanier, reprendreIntentionPanier } from "@/lib/intention-panier";
+import { stockageSession } from "@/lib/rechargement-chunk";
 import { Icone } from "@/components/icone";
 
 /**
@@ -16,12 +18,19 @@ import { Icone } from "@/components/icone";
  * elle qui vérifie la session, que le produit est publié, et qu'un vendeur
  * n'achète pas chez lui. Un bouton client qui écrirait en base ferait
  * confiance au navigateur pour dire qui il est.
+ *
+ * `connecte` (fourni par la fiche, qui lit la session côté serveur) active la
+ * reprise après connexion (`lib/intention-panier.ts`) : le clic d'un visiteur
+ * non connecté est noté avant la redirection, puis rejoué une fois à son
+ * retour connecté. Absent (assistant, feuille d'essayage), rien ne change.
  */
 export function AddToCart({
   productId,
   labels,
+  connecte,
 }: {
   productId: string;
+  connecte?: boolean;
   labels: {
     add: string;
     adding: string;
@@ -35,7 +44,7 @@ export function AddToCart({
   const [etat, setEtat] = useState<"repos" | "envoi" | "ajoute">("repos");
   const [msg, setMsg] = useState<string | null>(null);
 
-  async function ajouter() {
+  async function ajouter(reprise = false) {
     setEtat("envoi");
     setMsg(null);
     // Même porte que le bouton d'achat (`lib/appel-session.ts`). Le chemin de
@@ -45,8 +54,16 @@ export function AddToCart({
     const issue = await appelSession("/api/panier", { productId });
 
     if (issue.etat === "connexion") {
+      // Une reprise ne redirige JAMAIS : l'intention est déjà effacée, et
+      // renvoyer vers la connexion ici ferait une boucle. Retour au repos.
+      if (reprise) {
+        setEtat("repos");
+        return;
+      }
       // Pas de session : on emmène se connecter plutôt que d'échouer en
-      // silence, et on revient ici après.
+      // silence, et on revient ici après — avec le clic noté si la fiche
+      // a activé la reprise.
+      if (connecte !== undefined) poserIntentionPanier(stockageSession(), productId, Date.now());
       router.push(issue.vers);
       return;
     }
@@ -58,6 +75,18 @@ export function AddToCart({
     setEtat("ajoute");
     router.refresh();
   }
+
+  // Retour sur la fiche après connexion : l'intention notée au clic est
+  // consommée (effacée) ici, et l'ajout part une seule fois.
+  useEffect(() => {
+    if (connecte === undefined) return;
+    if (!reprendreIntentionPanier(stockageSession(), { productId, connecte, maintenant: Date.now() })) return;
+    // Hors du corps de l'effet : l'état « envoi » est posé par l'appel, pas
+    // par le rendu (react-hooks/set-state-in-effect).
+    queueMicrotask(() => void ajouter(true));
+    // Une seule lecture par montage, pour ce produit et cet état de session.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productId, connecte]);
 
   if (etat === "ajoute") {
     return (
@@ -83,7 +112,7 @@ export function AddToCart({
     <div className="mt-3">
       <button
         type="button"
-        onClick={ajouter}
+        onClick={() => ajouter()}
         disabled={etat === "envoi"}
         className="bouton bouton-secondaire w-full"
       >

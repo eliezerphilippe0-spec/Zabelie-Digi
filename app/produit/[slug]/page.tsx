@@ -704,7 +704,7 @@ export default async function ProductPage({
               {/* Le panier ne remplace pas l'achat direct : il ajoute le cas
                   « je prends plusieurs choses ». Bouton secondaire, sous le
                   primaire — la hiérarchie dit le chemin recommandé. */}
-              <AddToCart productId={product.id} labels={libellesPanier} />
+              <AddToCart productId={product.id} labels={libellesPanier} connecte={Boolean(visiteur)} />
               {essayage && <EssayageBouton produitId={product.id} labels={libellesEssayage(lang, product.title)} panier={libellesPanier} />}
             </div>
             {/* Réassurance générale APRÈS le bouton (V-28 A20) : la remise, qu'il
