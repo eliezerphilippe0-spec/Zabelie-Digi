@@ -143,5 +143,6 @@ test("la sélection principale affiche de 1 à 5 produits sur tous les écrans, 
   }
   assert.equal(rangeeVisible(3), false);
   assert.equal(classesRangee(4), "lg:hidden");
-  assert.match(page, /<HomeRow primary title=\{t\(lang, "home.products"\)\}/);
+  // Le titre suit le contenu de la rangée (tests/accueil-peu-offres.test.ts).
+  assert.match(page, /<HomeRow primary title=\{t\(lang, titreSelection\(principaux\)\)\}/);
 });

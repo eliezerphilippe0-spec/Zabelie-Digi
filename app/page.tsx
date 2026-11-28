@@ -25,7 +25,7 @@ import { IDENTITE } from "@/lib/policy-privacy";
 import { isDownloadable, isService } from "@/lib/product-kind";
 import type { ProductCardLabels } from "@/components/product-card";
 import { siteUrl } from "@/lib/site-url";
-import { allocateHomeRows, classesRangee, preuveVendeurs, rangeeVisible, vendeursAffichables } from "@/lib/home-sections";
+import { allocateHomeRows, catalogueDemarre, classesRangee, preuveVendeurs, rangeeVisible, titreSelection, vendeursAffichables } from "@/lib/home-sections";
 import { TitreAccent } from "@/components/titre-accent";
 import { offresFlashVitrine, type FlashVitrine } from "@/lib/flash";
 import { VentesFlash } from "@/components/ventes-flash";
@@ -68,6 +68,7 @@ function HomeRow({
   cardLabels,
   primary = false,
   subtitle,
+  sell,
   discovery,
 }: {
   id?: string;
@@ -78,13 +79,19 @@ function HomeRow({
   cardLabels: ProductCardLabels;
   primary?: boolean;
   subtitle?: string;
+  /** Catalogue qui démarre : libellé du lien vers `/vendre` sous le sous-titre. */
+  sell?: string;
   discovery: boolean;
 }) {
   if (!rangeeVisible(items.length, primary)) return null;
   return (
     <section id={id} className={`mx-auto max-w-6xl px-5 ${primary ? "pt-6" : "pt-10 md:pt-12"} ${classesRangee(items.length, primary)}`} data-home-selection={primary || undefined} data-count={items.length}>
       <div className="flex items-baseline justify-between gap-4">
-        <div><h2>{title}</h2>{subtitle && <p className="mt-2 text-sm text-mist">{subtitle}</p>}</div>
+        <div>
+          <h2>{title}</h2>
+          {subtitle && <p className="mt-2 text-sm text-mist">{subtitle}</p>}
+          {sell && <Link href="/vendre" className="inline-flex min-h-11 items-center text-sm font-semibold text-cloud underline underline-offset-4">{sell}</Link>}
+        </div>
         <Link href={href} className="bouton bouton-texte bouton-compact -my-3 shrink-0">
           {more}
         </Link>
@@ -196,6 +203,8 @@ export default async function HomePage() {
 
   const heroImage = heroImageDisponible();
   const opening = catalogue !== null && products.length === 0;
+  // 1 à 3 offres publiques : la sélection dit que le catalogue démarre.
+  const demarre = catalogueDemarre(products.length);
 
   // JSON-LD : Organization + WebSite avec SearchAction (sitelinks searchbox).
   // L'Organization dit aux moteurs et aux assistants IA ce qu'est Zabelie, où
@@ -345,7 +354,7 @@ export default async function HomePage() {
         <VentesFlash lang={lang} offres={flash} produits={products} discovery={discovery} />
         {principaux.length > 0 && (
           <div className="home-premier-ecran">
-            <HomeRow primary title={t(lang, "home.products")} discovery={discovery} subtitle={t(lang, "home.selection.sub")} more={t(lang, "home.all")} items={principaux} cardLabels={cardLabels} />
+            <HomeRow primary title={t(lang, titreSelection(principaux))} discovery={discovery} subtitle={t(lang, demarre ? "home.selection.opening" : "home.selection.sub")} sell={demarre ? t(lang, "home.cta.sell") : undefined} more={t(lang, "home.all")} items={principaux} cardLabels={cardLabels} />
           </div>
         )}
         {newest.length > 0 && (
