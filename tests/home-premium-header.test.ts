@@ -7,7 +7,8 @@ import { readFileSync } from "node:fs";
  * le COMMANDE. Chaque assertion porte sur une condition ou une liaison.
  *
  * Mutations éprouvées :
- *   H1  `rayons.filter((r) => !r.vide)` → `rayons.filter(() => true)`   → rouge
+ *   H1  `const pleins = rayonsDuMenu(rayons);` → `const pleins = rayons;` → rouge
+ *       (le filtre et le seuil eux-mêmes : `tests/entete-menu-rubriques.test.ts`)
  *   H2  `variant="header"` retiré de la SearchBox de l'en-tête          → rouge
  *   H3  `{desVides && (` → `{false && (`                                → rouge
  *   H4  lien « Aide » retiré du menu compte                             → rouge
@@ -25,9 +26,9 @@ function sansCommentaires(s: string): string {
   return s.replace(/\{\/\*[\s\S]*?\*\/\}|\/\*[\s\S]*?\*\//g, " ").replace(/(^|[^:"'`])\/\/[^\n]*/g, "$1 ");
 }
 
-test("H1 — les chips ne montrent QUE les rayons non vides (la condition, pas le libellé)", () => {
+test("H1 — les chips ne montrent QUE les rayons retenus par `rayonsDuMenu` (non vides, au-delà du seuil)", () => {
   const src = sansCommentaires(CHIPS);
-  assert.match(src, /const pleins = rayons\.filter\(\(r\) => !r\.vide\);/);
+  assert.match(src, /const pleins = rayonsDuMenu\(rayons\);/);
   assert.match(src, /\{pleins\.map\(\(r\) => \(/);
   // Et chaque chip porte l'icône du rayon, liée au slug du rayon.
   assert.match(src, /<DepartmentIcon slug=\{r\.slug\}/);

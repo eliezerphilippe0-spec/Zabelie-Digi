@@ -17,7 +17,7 @@ import { Icone } from "@/components/icone";
  *
  * `Record<Lang, …>` : ajouter une langue sans son libellé ne compile pas.
  */
-const ABBR: Record<Lang, string> = { fr: "FR", ht: "KR", en: "EN", es: "ES" };
+const ABBR: Record<Lang, string> = { fr: "FR", ht: "HT", en: "EN", es: "ES" };
 const NOM = NOMS_LANGUES;
 
 // Conservé pendant une navigation cliente qui remonte la page et son en-tête.
