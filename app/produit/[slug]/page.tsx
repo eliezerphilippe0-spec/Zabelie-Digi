@@ -48,8 +48,7 @@ import { chargerZoneRemise } from "@/lib/zone-remise-serveur";
 import { delaiAffichable, delaiConstateVendeur, uniteDelai } from "@/lib/delai-constate";
 import { isStripeEnabled } from "@/lib/stripe";
 import { isZelleEnabled } from "@/lib/zelle";
-import { isKobaraEnabled } from "@/lib/kobara";
-import { monCashDirectProposable } from "@/lib/payment-availability";
+import { kobaraProposable, monCashDirectProposable } from "@/lib/payment-availability";
 import { usdCentsFromHtg, formatUsd } from "@/lib/payment-utils";
 import { ShareButtons } from "@/components/share-buttons";
 import { MessageForm } from "@/components/message-form";
@@ -160,7 +159,8 @@ function buildBuyOptions(lang: Lang, priceHTG: number): BuyOption[] {
   }
 
   /* MonCash direct n'est PAS proposé sur une production qui ne peut pas créer
-   * le paiement (audit du 2026-11-10, P0-2, `monCashDirectProposable`). Le
+   * un paiement RÉEL (audit du 2026-11-10, P0-2, `monCashDirectProposable` ;
+   * le mode `sandbox` y est fermé depuis le 2026-11-28). Le
    * serveur refuse la même chose avant toute commande : masquer le bouton ne
    * remplace pas ce refus, il évite seulement d'y envoyer l'acheteur. */
   const options: BuyOption[] = [];
@@ -176,8 +176,12 @@ function buildBuyOptions(lang: Lang, priceHTG: number): BuyOption[] {
    * supplémentaire (`docs/03` §9.1). Afficher deux boutons MonCash par défaut
    * ferait payer plus cher à l'acheteur qui clique au hasard, sans qu'il
    * puisse le savoir. Le porteur a demandé les deux opérateurs : la capacité
-   * est là, son affichage est un geste explicite. */
-  if (isKobaraEnabled()) {
+   * est là, son affichage est un geste explicite.
+   *
+   * Les deux boutons Kobara vivent sous `kobaraProposable` : sur la
+   * production, pas de bouton tant que la disponibilité publique de Kobara ne
+   * vaut pas « production » (décision du porteur, 2026-11-28). */
+  if (kobaraProposable()) {
     options.push({
       rail: "kobara",
       kobaraProvider: "natcash",

@@ -27,12 +27,12 @@ test("hors production, MonCash direct reste proposé même sans rien de configur
   }
 });
 
-test("en production, proposé seulement avec un mode CHOISI et les deux identifiants", () => {
+test("en production, proposé seulement en mode PRODUCTION avec les deux identifiants", () => {
   const prod = { VERCEL_ENV: "production" };
   assert.equal(monCashDirectProposable(env({ ...prod, ...ID, MONCASH_MODE: "production" })), true);
-  // Un bac à sable explicite reste proposable : le masquer est une décision du porteur.
-  assert.equal(monCashDirectProposable(env({ ...prod, ...ID, MONCASH_MODE: "sandbox" })), true);
   const refus: Array<[string, Record<string, string>]> = [
+    // Le porteur a tranché (2026-11-28) : un bac à sable explicite n'est plus proposé en production.
+    ["sandbox explicite", { ...ID, MONCASH_MODE: "sandbox" }],
     ["rien de posé", {}],
     ["mode absent", { ...ID }],
     ["mode vide", { ...ID, MONCASH_MODE: " " }],

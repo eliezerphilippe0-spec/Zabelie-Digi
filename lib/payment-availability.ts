@@ -13,6 +13,12 @@ export const MONCASH_AVAILABILITY_LABELS: Record<MonCashAvailability, I18nKey> =
  * No credentials are returned, logged, or sent to the browser. */
 export function getMonCashAvailability(env: NodeJS.ProcessEnv = process.env): MonCashAvailability {
   if (env.KOBARA_MONCASH?.trim() === "true" && getKobaraAvailability(env) === "production") return "production";
+  return monCashDirectAvailability(env);
+}
+
+/** Le rail MonCash DIRECT seul, sans le raccourci Kobara : la même lecture sert
+ *  au libellé (`getMonCashAvailability`) et au garde (`monCashDirectProposable`). */
+function monCashDirectAvailability(env: NodeJS.ProcessEnv): MonCashAvailability {
   try {
     const { mode } = resolveMonCashMode(env.MONCASH_MODE);
     if (!env.MONCASH_CLIENT_ID?.trim() || !env.MONCASH_CLIENT_SECRET?.trim()) return "unavailable";
@@ -23,14 +29,21 @@ export function getMonCashAvailability(env: NodeJS.ProcessEnv = process.env): Mo
 }
 
 /**
- * LE RAIL MONCASH DIRECT PEUT-IL ÊTRE PROPOSÉ ? (audit du 2026-11-10, P0-2)
+ * LE RAIL MONCASH DIRECT PEUT-IL ÊTRE PROPOSÉ ? (audit du 2026-11-10, P0-2 ;
+ * durci le 2026-11-28 sur décision du porteur)
  *
- * Faux dans UN seul cas : le déploiement de PRODUCTION (`VERCEL_ENV`) dont la
- * configuration ne permet pas de créer un paiement — identifiants absents, ou
- * `MONCASH_MODE` absent, vide ou invalide (ce que `garderProduction` refuse
- * déjà, mais APRÈS la création de la commande et la réservation du stock).
- * Le bouton s'affichait quand même ; l'acheteur cliquait, une commande
- * naissait, puis 502. Ici, on ne propose pas ce qu'on ne peut pas encaisser.
+ * SOURCE UNIQUE de la décision pour le rail direct : la fiche, le panier, le
+ * checkout et le paiement groupé l'appellent tous, et rien d'autre.
+ *
+ * Sur le déploiement de PRODUCTION (`VERCEL_ENV`), vrai SEULEMENT si la
+ * disponibilité affichée au public vaut « production » : `MONCASH_MODE`
+ * explicitement `production` ET les deux identifiants. Tout le reste est
+ * refusé — identifiants absents, mode absent, vide, invalide, et désormais
+ * aussi un `sandbox` EXPLICITE. Le porteur a tranché (2026-11-28) : en
+ * production, un rail qui n'est pas en mode production n'est pas proposé au
+ * public, et le serveur le refuse. Avant, le pied de page disait « MonCash en
+ * phase de test : aucun paiement réel » pendant que la fiche rendait un bouton
+ * MonCash actif : deux sources de vérité, désormais une.
  *
  * ⚠️ Hors production, TOUJOURS vrai, et c'est voulu : le local, les Preview et
  * six configurations e2e tournent sans identifiants et se servent du 502 de
@@ -38,20 +51,37 @@ export function getMonCashAvailability(env: NodeJS.ProcessEnv = process.env): Mo
  * (`lib/moncash.ts`) : `VERCEL_ENV`, jamais `NODE_ENV`, qui vaut aussi
  * « production » sur un build de Preview ou de test.
  *
- * ⚠️ Ce n'est PAS « MonCash encaisse » : un mode `sandbox` explicite avec ses
- * identifiants reste proposable. Masquer le bouton en phase de test est une
- * décision d'affichage commercial, qui revient au porteur. Et ce n'est pas
- * `getMonCashAvailability` : celle-ci rend « production » dès que MonCash
- * passe par Kobara, ce qui ne dit rien du rail DIRECT.
+ * ⚠️ Ce n'est pas `getMonCashAvailability` : celle-ci rend « production » dès
+ * que MonCash passe par Kobara, ce qui ne dit rien du rail DIRECT. Les deux
+ * partagent `monCashDirectAvailability`.
  */
 export function monCashDirectProposable(env: NodeJS.ProcessEnv = process.env): boolean {
   if (env.VERCEL_ENV !== "production") return true;
-  try {
-    const { source } = resolveMonCashMode(env.MONCASH_MODE);
-    return source === "explicite" && Boolean(env.MONCASH_CLIENT_ID?.trim()) && Boolean(env.MONCASH_CLIENT_SECRET?.trim());
-  } catch {
-    return false;
+  return monCashDirectAvailability(env) === "production";
+}
+
+/**
+ * LE RAIL KOBARA (NatCash, et MonCash via Kobara) PEUT-IL ÊTRE PROPOSÉ ?
+ * (2026-11-28, décision du porteur)
+ *
+ * SOURCE UNIQUE de la décision pour Kobara, appelée aux quatre mêmes endroits
+ * que `monCashDirectProposable`. MonCash via Kobara n'a pas de garde propre :
+ * son bouton vit SOUS celui-ci, et son paiement passe par le rail `kobara`.
+ *
+ * Sur la PRODUCTION (`VERCEL_ENV`), vrai SEULEMENT si `getKobaraAvailability`
+ * — la lecture qui fait aussi le libellé public — vaut « production » : les
+ * deux secrets, `KOBARA_MODE=live` explicite, et une clé `kbr_sk_live_`. La
+ * seule présence des deux clés ne suffit plus : sans mode valide, le pied de
+ * page dit « NatCash (bientôt) » et le serveur refuse.
+ *
+ * ⚠️ Hors production, IDENTIQUE à l'ancien garde (`isKobaraEnabled`, les deux
+ * secrets présents) : rien ne change pour le local, les Preview ni les e2e.
+ */
+export function kobaraProposable(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.VERCEL_ENV !== "production") {
+    return isKobaraEnabled(env.KOBARA_SECRET_KEY ?? "", env.KOBARA_WEBHOOK_SECRET ?? "");
   }
+  return getKobaraAvailability(env) === "production";
 }
 
 export function getKobaraAvailability(env: NodeJS.ProcessEnv = process.env): MonCashAvailability {

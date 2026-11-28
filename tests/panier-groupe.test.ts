@@ -27,7 +27,12 @@ type Fixture = {
   rail?: string;
   couponCode?: string;
   persistance?: "erreur" | "absente" | "exception";
+  env?: Record<string, string>;
 };
+
+/* Les deux secrets Kobara en mode test : hors production, c'est ce qui ouvre le
+ * rail (`kobaraProposable`, le VRAI garde lu sur l'environnement de la route). */
+const KOBARA_TEST = { KOBARA_SECRET_KEY: "kbr_sk_test_fixture", KOBARA_WEBHOOK_SECRET: "fixture" };
 
 const ARTICLES = [
   { product_id: "p1", product: { seller_id: "s1", title: "Livre A" } },
@@ -82,7 +87,6 @@ function monter(f: Fixture = {}) {
       createStripeCheckout: async (a: unknown) => { operateur.push(["stripe", a]); return { redirectUrl: "https://stripe.test", sessionId: "cs_1" }; },
     },
     "@/lib/kobara": {
-      isKobaraEnabled: () => true,
       isKobaraProvider: (v: unknown) => v === "natcash" || v === "moncash",
       kobaraCap: () => 20000,
       createKobaraPayment: async (a: unknown) => { operateur.push(["kobara", a]); return { id: "k1", redirectUrl: "https://kobara.test", mode: "sandbox", modeSource: "env" }; },
@@ -98,7 +102,7 @@ function monter(f: Fixture = {}) {
         return Response.json({ orderId: `o-${corps.productId}`, amountHtg: 1 });
       },
     },
-  });
+  }, { ...KOBARA_TEST, ...(f.env ?? {}) });
   const payer = () =>
     route.POST(new Request("https://zabelie.test/api/panier/payer", {
       method: "POST",
@@ -292,4 +296,44 @@ test("PG13 — la session Stripe persistée sur la meneuse permet le rattrapage 
   assert.equal(result.missingSession, 0);
   assert.equal(result.confirmed, 1);
   assert.deepEqual(result.errors, []);
+});
+
+/* ── PRODUCTION : un rail qui n'est pas en mode production est refusé (2026-11-28) ──
+ * Décision du porteur. Le refus tombe AVANT l'ouverture du groupe : aucune
+ * RPC, aucune commande, aucun opérateur. Connu-positif (mode production) et
+ * connu-négatif (bac à sable, clés sans mode valide) sur la même route. */
+const MONCASH_ID = { MONCASH_CLIENT_ID: "id", MONCASH_CLIENT_SECRET: "secret" };
+const PROD = { VERCEL_ENV: "production" };
+
+for (const [nom, rail, env] of [
+  ["MonCash direct en sandbox explicite", "moncash", { ...PROD, ...MONCASH_ID, MONCASH_MODE: "sandbox" }],
+  ["Kobara, clés test sans KOBARA_MODE", "kobara", { ...PROD }],
+  ["Kobara, KOBARA_MODE=test", "kobara", { ...PROD, KOBARA_MODE: "test" }],
+  ["Kobara, KOBARA_MODE=live mais clé de test", "kobara", { ...PROD, KOBARA_MODE: "live" }],
+] as const) {
+  test(`PG14 — production, ${nom} : 422 avant tout groupe, commande ou opérateur`, async () => {
+    const m = monter({ rail, env });
+    const res = await m.payer();
+    assert.equal(res.status, 422);
+    assert.equal(m.rpc.length, 0, "aucune RPC : le groupe n'est pas ouvert");
+    assert.equal(m.appels.length, 0, "aucune commande");
+    assert.equal(m.operateur.length, 0, "aucun opérateur");
+  });
+}
+
+test("PG15 — production en mode production : MonCash direct et Kobara acceptés", async () => {
+  const mc = monter({ rail: "moncash", env: { ...PROD, ...MONCASH_ID, MONCASH_MODE: "production" } });
+  assert.equal((await mc.payer()).status, 200);
+  assert.equal(mc.operateur[0][0], "moncash");
+  const live = { ...PROD, KOBARA_MODE: "live", KOBARA_SECRET_KEY: "kbr_sk_live_fixture", KOBARA_WEBHOOK_SECRET: "fixture" };
+  const k = monter({ rail: "kobara", env: live });
+  assert.equal((await k.payer()).status, 200);
+  assert.equal(k.operateur[0][0], "kobara");
+});
+
+test("PG16 — hors production, rien ne change : sandbox et clés Kobara de test acceptés", async () => {
+  for (const vercel of [{}, { VERCEL_ENV: "preview" }] as Record<string, string>[]) {
+    assert.equal((await monter({ rail: "moncash", env: { ...vercel, MONCASH_MODE: "sandbox" } }).payer()).status, 200);
+    assert.equal((await monter({ rail: "kobara", env: { ...vercel } }).payer()).status, 200);
+  }
 });

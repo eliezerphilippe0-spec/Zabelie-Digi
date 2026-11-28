@@ -208,13 +208,15 @@ function sansCommentaires(src: string): string {
 test("K13 — le checkout REFUSE le rail quand il n'est pas configuré", () => {
   const src = sansCommentaires(readFileSync("app/api/checkout/route.ts", "utf8"));
   /* Ce qui COMMANDE : la branche `kobara` de `railEnabled` doit RENDRE
-     `isKobaraEnabled()`, pas l'appeler à côté. La mutation à laquelle ce motif
-     doit résister est `if (rail === "kobara") return true;` — un « en
-     attendant » qui ouvrirait le rail en production sans le moindre secret. */
+     `kobaraProposable()`, pas l'appeler à côté. Les mutations auxquelles ce
+     motif doit résister : `if (rail === "kobara") return true;` — un « en
+     attendant » qui ouvrirait le rail en production sans le moindre secret —
+     et le retour à `isKobaraEnabled()`, qui rouvrirait la production à deux
+     clés sans mode live (décision du porteur, 2026-11-28). */
   assert.match(
     src,
-    /rail === "kobara"\)\s*return isKobaraEnabled\(\)/,
-    "railEnabled ne rend plus isKobaraEnabled() pour le rail kobara : le rail " +
+    /rail === "kobara"\)\s*return kobaraProposable\(\)/,
+    "railEnabled ne rend plus kobaraProposable() pour le rail kobara : le rail " +
       "s'ouvrirait sans que les secrets soient posés, alors que l'étape 0 de " +
       "docs/03 §9.1 est incomplète sur deux points juridiques."
   );

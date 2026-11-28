@@ -13,8 +13,7 @@ import { isProductKind, isDownloadable } from "@/lib/product-kind";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CartPayAll, type OptionPanier } from "@/components/cart-pay-all";
 import { isStripeEnabled } from "@/lib/stripe";
-import { isKobaraEnabled } from "@/lib/kobara";
-import { monCashDirectProposable } from "@/lib/payment-availability";
+import { kobaraProposable, monCashDirectProposable } from "@/lib/payment-availability";
 import { usdCentsFromHtg, formatUsd } from "@/lib/payment-utils";
 import type { Lang } from "@/lib/i18n";
 import { Prix } from "@/components/prix";
@@ -257,7 +256,7 @@ function optionsPanier(lang: Lang, total: number, prix: number[]): OptionPanier[
   // Même garde que la fiche et que les deux routes de paiement (P0-2).
   const options: OptionPanier[] = [];
   if (monCashDirectProposable()) options.push({ rail: "moncash", label: t(lang, "product.pay", { price }) });
-  if (isKobaraEnabled()) {
+  if (kobaraProposable()) {
     options.push({ rail: "kobara", kobaraProvider: "natcash", label: t(lang, "product.pay.natcash", { price }) });
     if (process.env.KOBARA_MONCASH?.trim() === "true") {
       options.push({ rail: "kobara", kobaraProvider: "moncash", label: t(lang, "product.pay.kobara.moncash", { price }) });

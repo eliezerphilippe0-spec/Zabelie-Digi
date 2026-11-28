@@ -193,7 +193,9 @@ test("production without a usable MonCash setup refuses before any order, stock 
     assert.equal((await temoin.post()).status, 200);
     assert.equal(temoin.orders.size, 1);
 
-    const nonConfigures: Record<string, string>[] = [{ VERCEL_ENV: "production" }, { VERCEL_ENV: "production", ...ID }, { VERCEL_ENV: "production", MONCASH_MODE: "production" }];
+    const nonConfigures: Record<string, string>[] = [{ VERCEL_ENV: "production" }, { VERCEL_ENV: "production", ...ID }, { VERCEL_ENV: "production", MONCASH_MODE: "production" },
+      // Décision du porteur (2026-11-28) : un bac à sable EXPLICITE n'est plus accepté en production.
+      { VERCEL_ENV: "production", MONCASH_MODE: "sandbox", ...ID }];
     for (const env of nonConfigures) {
       const f = fixture({ ...opts, env });
       const res = await f.post();
@@ -209,6 +211,26 @@ test("production without a usable MonCash setup refuses before any order, stock 
   }
   // L'exception de l'achat gratuit (`finalPriceHtg > 0`) est tenue par
   // tests/moncash-proposable.test.ts : cette fixture ne sait pas servir un prix nul.
+});
+
+test("production : Kobara avec ses deux clés mais sans mode live valide est refusé avant toute commande", async () => {
+  /* Décision du porteur (2026-11-28). Le garde est le VRAI (`kobaraProposable`
+   * via `route-harness`). Les deux clés seules ouvraient le rail : plus en
+   * production. Le cas positif (live) est tenu par `tests/panier-groupe.test.ts`
+   * PG15 et par `tests/rails-production.test.ts` : cette fixture ne double pas
+   * l'opérateur Kobara. */
+  const cles = { KOBARA_SECRET_KEY: "kbr_sk_test_fixture", KOBARA_WEBHOOK_SECRET: "fixture" };
+  for (const env of [
+    { VERCEL_ENV: "production", ...cles },
+    { VERCEL_ENV: "production", ...cles, KOBARA_MODE: "test" },
+    { VERCEL_ENV: "production", ...cles, KOBARA_MODE: "live" },
+  ]) {
+    const f = fixture({ env });
+    const res = await f.post(KEY, { rail: "kobara", kobaraProvider: "natcash" });
+    assert.equal(res.status, 422);
+    assert.equal(f.orders.size, 0); assert.equal(f.payments.size, 0);
+    assert.equal(f.stockCalls.length, 0); assert.equal(f.operatorCalls.length, 0);
+  }
 });
 
 function zellePage(f: ReturnType<typeof fixture>) {
