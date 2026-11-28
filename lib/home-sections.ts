@@ -18,6 +18,8 @@
  * Éprouvé par `tests/home-premium-structure.test.ts` (connu-positif ET
  * connu-négatif, et les mutations qui déplacent chaque seuil).
  */
+import type { I18nKey } from "@/lib/i18n";
+import { isService, type ProductKind } from "@/lib/product-kind";
 
 /** Une rangée mobile : deux colonnes, deux lignes pleines. */
 export const SEUIL_RANGEE = 4;
@@ -28,6 +30,32 @@ export const SEUIL_VENDEURS = 3;
 
 export function rangeeVisible(nombre: number, primary = false): boolean {
   return primary ? nombre > 0 : nombre >= SEUIL_RANGEE;
+}
+
+/**
+ * CATALOGUE QUI DÉMARRE : de 1 à `SEUIL_RANGEE - 1` offres publiques. La
+ * sélection principale les montre (demande du porteur du 2026-09-05), mais
+ * une offre seule ne se présente pas comme un rayon plein : la rangée le dit
+ * et renvoie vers `/vendre`. À 0, c'est l'état vide de la page qui parle ;
+ * à partir du seuil, plus rien.
+ */
+export function catalogueDemarre(nombre: number): boolean {
+  return nombre > 0 && nombre < SEUIL_RANGEE;
+}
+
+/**
+ * TITRE DE LA SÉLECTION PRINCIPALE, selon ce qu'elle contient vraiment.
+ * La rangée prend toutes les offres, tous types confondus : mesuré le
+ * 2026-11-28 sur zabelie.com, un seul service s'affichait sous « Produits ».
+ * Services seuls → « Services » ; aucun service → « Produits » (fichiers et
+ * objets physiques sont des produits) ; mélange → « Offres ». Le type se lit
+ * par `isService`, jamais par un littéral (`tests/product-kind-discipline`).
+ */
+export function titreSelection(items: readonly { kind: ProductKind; id?: string }[]): I18nKey {
+  const services = items.filter((p) => isService(p.kind, p.id)).length;
+  if (items.length > 0 && services === items.length) return "home.selection.services";
+  if (items.length > 0 && services === 0) return "home.products";
+  return "home.selection.offers";
 }
 
 /** Classes à poser sur la section : masquée au-delà de `lg` sous six items. */
