@@ -260,7 +260,11 @@ export function deliveryNoticeKey(
     case "fichier":
       return { key: "product.delivery" };
     case "service":
-      // Le délai déclaré est déjà affiché en badge sur la fiche service.
+      // Un délai déclaré (0 = « le jour même », depuis `0088`) est affiché en
+      // badge et repris par « Livraison et disponibilité » : la mention
+      // générique le contredirait (« Livré le jour même » / « Disponible dès
+      // que le paiement est confirmé »). Aucune mention plutôt qu'un doublon.
+      if (typeof declared?.days === "number") return null;
       return { key: "product.delivery" };
     case "physical": {
       const zone = declared?.zone?.trim();

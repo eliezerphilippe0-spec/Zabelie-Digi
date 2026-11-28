@@ -981,7 +981,7 @@ const fr = {
   "product.delivery.declared":
     "Livraison : {zone}, sous {days} jours (indiqué par le vendeur)",
   "product.delivery.toAgree": "Livraison à convenir avec le vendeur",
-  "product.secure": "✓ Paiement sécurisé, confirmé serveur-à-serveur",
+  "product.secure": "✓ Zabelie vérifie votre paiement avant de valider la commande",
   "product.protege": "✓ Argent protégé : le vendeur n’est payé qu’après un délai de protection, qui laisse le temps d’un remboursement en cas de problème.",
   "product.file": "✓ Téléchargement immédiat du fichier",
   "product.service": "✓ Mise en relation après paiement",
@@ -2649,7 +2649,7 @@ const ht: Record<I18nKey, string> = {
   "product.delivery.declared":
     "Livrezon : {zone}, nan {days} jou (se vandè a ki bay enfòmasyon sa a).",
   "product.delivery.toAgree": "Livrezon : n ap antann ou ak vandè a.",
-  "product.secure": "✓ Peman sekirize, konfime sèvè-a-sèvè",
+  "product.secure": "✓ Zabelie verifye peman ou anvan li valide kòmann nan",
   "product.protege": "✓ Lajan pwoteje : vandè a touche sèlman apre yon delè pwoteksyon, ki kite tan pou yon ranbousman si gen pwoblèm.",
   "product.file": "✓ Telechaje fichye a nan menm moman",
   "product.service": "✓ Kontak ak vandè a apre peman",
@@ -4291,7 +4291,7 @@ const en = {
   "product.delivery.declared":
     "Delivery: {zone}, within {days} days (stated by the seller)",
   "product.delivery.toAgree": "Delivery to be arranged with the seller",
-  "product.secure": "✓ Secure payment, confirmed server-to-server",
+  "product.secure": "✓ Zabelie checks your payment before confirming the order",
   "product.protege": "✓ Money protected: the seller is paid only after a protection window that leaves time for a refund if something goes wrong.",
   "product.file": "✓ Immediate file download",
   "product.service": "✓ Introduction after payment",
@@ -5943,7 +5943,7 @@ const es = {
   "product.delivery.declared":
     "Entrega: {zone}, en {days} días (indicado por el vendedor)",
   "product.delivery.toAgree": "Entrega a coordinar con el vendedor",
-  "product.secure": "✓ Pago seguro, confirmado servidor a servidor",
+  "product.secure": "✓ Zabelie verifica tu pago antes de validar el pedido",
   "product.protege": "✓ Dinero protegido: el vendedor cobra solo tras un plazo de protección que da tiempo a un reembolso si hay algún problema.",
   "product.file": "✓ Descarga inmediata del archivo",
   "product.service": "✓ Puesta en contacto tras el pago",
