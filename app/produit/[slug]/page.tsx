@@ -306,6 +306,17 @@ export default async function ProductPage({
   const connexionVendeur = `/connexion?next=${encodeURIComponent(`/produit/${product.slug}#contacter-vendeur`)}`;
 
   const commitmentApplicable = pickByKind(product.kind, { file: false, service: true, physical: true });
+  /* Délai d'un service, UNE seule formulation pour le badge ⏱️ et pour
+   * « Livraison et disponibilité » (repli quand aucun engagement n'est saisi).
+   * `!= null` et non truthy : 0 (« le jour même ») est une valeur, pas un
+   * manque — le test truthy le masquait. */
+  const delaiFiche = isService(product.kind, product.id) && product.deliveryDays != null
+    ? (product.deliveryDays === 0
+        ? t(lang, "product.delivery.sameday")
+        : tn(lang, product.deliveryDays, "product.delivery.days.one", "product.delivery.days", {
+            days: String(product.deliveryDays),
+          }))
+    : null;
   const commitments = commitmentApplicable ? await getProductCommitments([product.id]) : null;
   const trustLabels = marketplaceCopy(lang);
   /* Zone de remise (0161) : seulement pour un objet physique, jamais bloquante —
@@ -407,16 +418,10 @@ export default async function ProductPage({
             <span className="etiquette etiquette-neutre">
               {product.category}
             </span>
-            {/* `!= null` et non truthy : 0 (« le jour même ») est une
-                valeur MOINS un manque — le test truthy le masquait. */}
-            {isService(product.kind, product.id) && product.deliveryDays != null && (
+            {delaiFiche !== null && (
               <span className="etiquette etiquette-neutre">
                 ⏱️{" "}
-                {product.deliveryDays === 0
-                  ? t(lang, "product.delivery.sameday")
-                  : tn(lang, product.deliveryDays, "product.delivery.days.one", "product.delivery.days", {
-                      days: String(product.deliveryDays),
-                    })}
+                {delaiFiche}
               </span>
             )}
           </div>
@@ -597,7 +602,8 @@ export default async function ProductPage({
                 )}
               </section>
             )}
-            {commitmentApplicable && <ProductCommitmentDetails value={commitments?.get(product.id)} labels={trustLabels} locale={lang === "ht" ? "fr-HT" : lang}/>}
+            {commitmentApplicable && <ProductCommitmentDetails value={commitments?.get(product.id)} labels={trustLabels} locale={lang === "ht" ? "fr-HT" : lang}
+              listedDelay={delaiFiche} href={visiteur ? "#contacter-vendeur" : connexionVendeur}/>}
             <div className="mt-5">
               {aucunRail ? <MessageErreur>{t(lang, "availability.moncash.unavailable")}</MessageErreur> : (
               <BuyButton
