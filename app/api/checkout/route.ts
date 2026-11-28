@@ -1,6 +1,6 @@
 import { recommendationAttribution } from "@/lib/product-offers";
 import { offerAttribution } from "@/lib/product-offers-server";
-import { getKobaraAvailability, monCashDirectProposable } from "@/lib/payment-availability";
+import { getKobaraAvailability, kobaraProposable, monCashDirectProposable } from "@/lib/payment-availability";
 import { cookies } from "next/headers";
 import { readSellerPricing } from "@/lib/seller-pricing-server";
 import { attributedSource, SALE_SOURCE_COOKIE } from "@/lib/sale-attribution";
@@ -21,7 +21,6 @@ import { createStripeCheckout, isStripeEnabled } from "@/lib/stripe";
 import { isZelleEnabled } from "@/lib/zelle";
 import {
   createKobaraPayment,
-  isKobaraEnabled,
   isKobaraProvider,
   kobaraCap,
   type KobaraProvider,
@@ -84,15 +83,22 @@ function railEnabled(rail: Rail): boolean {
    *
    * Tant que `KOBARA_SECRET_KEY` et `KOBARA_WEBHOOK_SECRET` sont absentes de
    * l'environnement, un appelant qui réclame `rail: "kobara"` reçoit 422 —
-   * exactement comme aujourd'hui, avant que ce code existe. Fusionner ce lot
-   * n'ouvre donc rien : c'est la pose des variables dans Vercel qui ouvre,
-   * et elle appartient au porteur (règle dure n°5).
+   * exactement comme avant que ce code existe. Fusionner ce lot n'ouvre donc
+   * rien : c'est la pose des variables dans Vercel qui ouvre, et elle
+   * appartient au porteur (règle dure n°5).
+   *
+   * DURCI le 2026-11-28 (décision du porteur) : sur la PRODUCTION, les deux
+   * clés ne suffisent plus — `kobaraProposable` exige aussi que la
+   * disponibilité publique de Kobara vaille « production » (`KOBARA_MODE=live`
+   * explicite, clé `kbr_sk_live_`). Hors production, le garde reste celui des
+   * deux secrets. La même fonction commande les boutons de la fiche et du
+   * panier, et le paiement groupé.
    *
    * L'étape 0 de `docs/03` §9.1 reste incomplète sur deux points juridiques
    * (statut BRH, détention des fonds). Ce garde est ce qui rend le lot
    * fusionnable malgré cela, et il ne doit pas être affaibli en un
-   * `return true` « en attendant ». */
-  if (rail === "kobara") return isKobaraEnabled();
+   * `return true` « en attendant », ni ramené à la seule présence des clés. */
+  if (rail === "kobara") return kobaraProposable();
   // moncash = rail MVP. Son garde de production (`monCashDirectProposable`)
   // se pose plus bas, une fois le PRIX connu : un produit gratuit arrive ici
   // avec le rail par défaut et ne doit pas être refusé pour un rail qu'il
@@ -558,6 +564,9 @@ export async function POST(req: Request) {
    * garde, la commande naissait, le stock était réservé, puis `createPayment`
    * levait et l'acheteur recevait un 502 avec une commande en attente.
    * `finalPriceHtg > 0` : un achat gratuit ne passe par aucun opérateur.
+   * Depuis le 2026-11-28 (décision du porteur), un `MONCASH_MODE=sandbox`
+   * explicite est refusé lui aussi en production : le code reste
+   * `moncash_non_configure`, « non configuré pour encaisser ».
    * Hors `VERCEL_ENV === "production"`, le garde est toujours ouvert. */
   if (rail === "moncash" && finalPriceHtg > 0 && !monCashDirectProposable()) {
     return NextResponse.json(
