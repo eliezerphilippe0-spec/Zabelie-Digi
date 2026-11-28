@@ -27,6 +27,39 @@
   translate: var(--header-menu-shift, 0px) 0;
 }
 
+/* MENU DES RUBRIQUES (`CategoryChips`) — un fondu sur le bord droit dit qu'il
+   reste des liens à faire défiler (mesuré le 2026-11-28 à 1 024 px : le dernier
+   élément était coupé net, barre de défilement masquée). CSS seul, sans
+   JavaScript : le masque ne change ni l'ordre du clavier ni l'arbre lu.
+   - Navigateurs à défilement lié (`animation-timeline`) : fondu large tant
+     qu'il reste du contenu à droite, nul en bout de course, et ABSENT quand
+     tout tient (timeline inactive, la valeur de base s'applique).
+   - Ailleurs : fondu permanent de la largeur de la marge intérieure du menu,
+     qui ne touche donc aucun lien quand tout tient.
+   Au clavier, le fondu s'efface pour qu'aucun lien atteint ne soit voilé. */
+@property --menu-fondu {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+.menu-rubriques {
+  --menu-fondu: --spacing(3);
+  mask-image: linear-gradient(to left, transparent, var(--color-chrome) var(--menu-fondu));
+}
+.menu-rubriques a { transition: transform var(--motion-fast) var(--ease); }
+.menu-rubriques:has(:focus-visible) { mask-image: none; }
+@supports (animation-timeline: scroll()) {
+  .menu-rubriques {
+    --menu-fondu: 0px;
+    animation: menu-fondu linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+@keyframes menu-fondu {
+  from, 96% { --menu-fondu: --spacing(10); }
+  to { --menu-fondu: 0px; }
+}
+
 /* BARRE DE NAVIGATION INFÉRIEURE (chantier design, Phase 4.5, V-28 A19).
    Mobile seulement : `md:hidden` sur l'élément la masque au-delà. Aucune règle
    `display` sur `.barre-nav` elle-même — cette feuille n'est dans aucune couche,

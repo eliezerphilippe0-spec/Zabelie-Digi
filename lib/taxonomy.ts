@@ -303,6 +303,21 @@ export function rayonsPeuples(menu: RayonMenu[]): RayonMenu[] {
   return menu.filter((r) => !r.vide).map((r) => ({ ...r, enfants: rayonsPeuples(r.enfants) }));
 }
 
+/**
+ * Nombre de rayons non vides à partir duquel le menu de l'en-tête les ajoute
+ * après « Catalogue » et les trois univers. Décision porteur du 2026-11-28 :
+ * mesuré sur zabelie.com, un seul rayon peuplé (« Digital & services »)
+ * s'affichait à côté de « Digital » et « Services », sans rien apporter de
+ * plus que ces liens. En dessous du seuil, aucun rayon dans le menu.
+ */
+export const SEUIL_RAYONS_MENU = 2;
+
+/** Les rayons de niveau 1 que le menu de l'en-tête affiche, dans leur ordre. */
+export function rayonsDuMenu(rayons: RayonMenu[]): RayonMenu[] {
+  const pleins = rayons.filter((r) => !r.vide);
+  return pleins.length >= SEUIL_RAYONS_MENU ? pleins : [];
+}
+
 
 /**
  * Lit `zabelie_categories` en tolérant l'absence de `label_es` (`0052` non

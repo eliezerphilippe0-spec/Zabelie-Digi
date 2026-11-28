@@ -12,7 +12,7 @@ for (const mobile of [false, true]) {
         ["fr", "Français FR", "Recharges et paiements"],
         ["en", "English EN", "Top-ups and payments"],
         ["es", "Español ES", "Recargas y pagos"],
-        ["ht", "Kreyòl ayisyen KR", "Rechaj ak peman"],
+        ["ht", "Kreyòl ayisyen HT", "Rechaj ak peman"],
         ["fr", "Français FR", "Recharges et paiements"],
       ]) {
         await summary.click();

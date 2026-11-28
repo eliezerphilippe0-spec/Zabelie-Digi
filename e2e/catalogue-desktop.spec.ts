@@ -41,7 +41,7 @@ test("guides have URL-controlled language, reciprocal alternates and an accessib
   await expect(page.locator("h1")).toHaveText("Chwazi epi jwenn yon fichye dijital");
   await expect(page.locator('link[rel="alternate"][hreflang]')).toHaveCount(5);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/guides\/ht\/produits-numeriques$/);
-  await page.locator('header:visible summary[aria-label="KR, Kreyòl ayisyen"]').click();
+  await page.locator('header:visible summary[aria-label="HT, Kreyòl ayisyen"]').click();
   await page.getByRole("button", { name: "English EN", exact: true }).click();
   await expect(page).toHaveURL(/\/guides\/en\/produits-numeriques$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");

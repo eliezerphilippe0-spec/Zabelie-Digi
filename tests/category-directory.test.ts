@@ -44,6 +44,7 @@ test("/categories n'affiche que les rayons peuplés, et ne s'indexe pas quand il
   assert.match(page, /const vide = rayonsPeuples\(await getMenuRayons\(lang\)\)\.length === 0;[\s\S]{0,300}\.\.\.\(vide \|\| [^?]*\? \{ robots: \{ index: false, follow: true \} \} : \{\}\)/);
   assert.doesNotMatch(page, /directory\.empty/, "plus de mention « aucune offre » par rayon");
   // Le menu et le sitemap masquaient déjà : témoin que ce n'est pas régressé.
-  assert.match(readFileSync("components/category-chips.tsx", "utf8"), /const pleins = rayons\.filter\(\(r\) => !r\.vide\);/);
+  assert.match(readFileSync("components/category-chips.tsx", "utf8"), /const pleins = rayonsDuMenu\(rayons\);/);
+  assert.match(readFileSync("lib/taxonomy.ts", "utf8"), /export function rayonsDuMenu\(rayons: RayonMenu\[\]\): RayonMenu\[\] \{\s*const pleins = rayons\.filter\(\(r\) => !r\.vide\);/);
   assert.match(readFileSync("app/sitemap.ts", "utf8"), /rayons\.filter\(\(r\) => !r\.vide\)/);
 });
