@@ -46,9 +46,8 @@ import { libellesEssayage } from "@/lib/essayage/libelles";
 import { getPhysicalView } from "@/lib/products-physical";
 import { chargerZoneRemise } from "@/lib/zone-remise-serveur";
 import { delaiAffichable, delaiConstateVendeur, uniteDelai } from "@/lib/delai-constate";
-import { isStripeEnabled } from "@/lib/stripe";
 import { isZelleEnabled } from "@/lib/zelle";
-import { kobaraProposable, monCashDirectProposable } from "@/lib/payment-availability";
+import { kobaraProposable, monCashDirectProposable, stripeProposable } from "@/lib/payment-availability";
 import { usdCentsFromHtg, formatUsd } from "@/lib/payment-utils";
 import { ShareButtons } from "@/components/share-buttons";
 import { MessageForm } from "@/components/message-form";
@@ -199,7 +198,7 @@ function buildBuyOptions(lang: Lang, priceHTG: number): BuyOption[] {
   const rate = Number(process.env.USD_HTG_RATE);
   if (Number.isFinite(rate) && rate > 0) {
     const usd = formatUsd(usdCentsFromHtg(priceHTG, rate));
-    if (isStripeEnabled()) {
+    if (stripeProposable()) {
       options.push({ rail: "stripe", label: t(lang, "product.pay.stripe", { usd }) });
     }
     if (isZelleEnabled()) {
@@ -605,7 +604,7 @@ export default async function ProductPage({
             {commitmentApplicable && <ProductCommitmentDetails value={commitments?.get(product.id)} labels={trustLabels} locale={lang === "ht" ? "fr-HT" : lang}
               listedDelay={delaiFiche} href={visiteur ? "#contacter-vendeur" : connexionVendeur}/>}
             <div className="mt-5">
-              {aucunRail ? <MessageErreur>{t(lang, "availability.moncash.unavailable")}</MessageErreur> : (
+              {aucunRail ? <MessageErreur>{t(lang, "availability.payment.closed")}</MessageErreur> : (
               <BuyButton
                 key={product.id}
                 offerId={selectedOfferId}

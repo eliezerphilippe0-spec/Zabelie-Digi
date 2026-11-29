@@ -2,11 +2,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  etatStripe,
   getKobaraAvailability,
   getMonCashAvailability,
+  getStripeAvailability,
   kobaraProposable,
   monCashDirectProposable,
+  stripeProposable,
 } from "../lib/payment-availability";
+import { isStripeEnabled } from "../lib/stripe-config";
+import { DICT, LANGS } from "../lib/i18n";
 
 /**
  * UNE SEULE SOURCE DE VÉRITÉ PAR RAIL, EN PRODUCTION (décision du porteur,
@@ -96,6 +101,59 @@ test("Kobara hors production : identique à l'ancien garde, les deux secrets suf
   }
 });
 
+// ── Stripe (carte, USD) ───────────────────────────────────────────────────
+const STRIPE = { STRIPE_WEBHOOK_SECRET: "fixture", USD_HTG_RATE: "132" };
+const STRIPE_LIVE = { ...STRIPE, STRIPE_SECRET_KEY: "sk_live_fixture" };
+const STRIPE_TEST = { ...STRIPE, STRIPE_SECRET_KEY: "sk_test_fixture" };
+
+test("Stripe, production + clé sk_live_ : proposé, et la pastille dit « Actif »", () => {
+  const e = env({ ...PROD, ...STRIPE_LIVE });
+  assert.equal(getStripeAvailability(e), "production");
+  assert.equal(stripeProposable(e), true);
+  assert.equal(etatStripe(e), "active");
+});
+
+test("Stripe, production + clé sk_test_ : NI proposé NI « Actif » (la pastille dit « En test »)", () => {
+  const e = env({ ...PROD, ...STRIPE_TEST });
+  assert.equal(isStripeEnabled(e), true, "la fixture est bien configurée : seul le mode la ferme");
+  assert.equal(getStripeAvailability(e), "sandbox");
+  assert.equal(stripeProposable(e), false);
+  assert.equal(etatStripe(e), "test");
+});
+
+test("Stripe, production : refusé dès qu'un élément manque, même avec une clé sk_live_", () => {
+  const refus: Array<[string, Record<string, string>]> = [
+    ["rien de posé", {}],
+    ["sans clé secrète", { ...STRIPE }],
+    ["clé blanche", { ...STRIPE, STRIPE_SECRET_KEY: "  " }],
+    ["live sans secret de webhook", { ...STRIPE_LIVE, STRIPE_WEBHOOK_SECRET: "" }],
+    ["live sans taux", { ...STRIPE_LIVE, USD_HTG_RATE: "" }],
+    ["live, taux nul", { ...STRIPE_LIVE, USD_HTG_RATE: "0" }],
+    ["clé restreinte rk_live_", { ...STRIPE, STRIPE_SECRET_KEY: "rk_live_fixture" }],
+    ["sk_live_ pas en tête", { ...STRIPE, STRIPE_SECRET_KEY: "x_sk_live_fixture" }],
+  ];
+  for (const [nom, e] of refus) {
+    assert.equal(stripeProposable(env({ ...PROD, ...e })), false, nom);
+    assert.notEqual(etatStripe(env({ ...PROD, ...e })), "active", `${nom} : pastille`);
+  }
+  // Espaces autour d'une vraie clé live : même lecture que `isStripeEnabled` (trim).
+  assert.equal(stripeProposable(env({ ...PROD, ...STRIPE, STRIPE_SECRET_KEY: " sk_live_fixture " })), true);
+});
+
+test("Stripe hors production : identique à l'ancien garde isStripeEnabled, pastille comprise (non-régression)", () => {
+  const grille: Record<string, string>[] = [{}, STRIPE_TEST, STRIPE_LIVE, { ...STRIPE_TEST, USD_HTG_RATE: "0" }, { ...STRIPE_TEST, STRIPE_WEBHOOK_SECRET: " " }, { ...STRIPE }];
+  for (const vercel of [undefined, "preview", "development", ""]) {
+    const base: Record<string, string> = vercel === undefined ? {} : { VERCEL_ENV: vercel };
+    for (const extra of grille) {
+      const e = env({ ...base, ...extra });
+      assert.equal(stripeProposable(e), isStripeEnabled(e), `VERCEL_ENV=${vercel} ${JSON.stringify(extra)}`);
+      assert.equal(etatStripe(e), isStripeEnabled(e) ? "active" : "soon", `pastille, VERCEL_ENV=${vercel} ${JSON.stringify(extra)}`);
+    }
+  }
+  // Témoin : une clé de test hors production reste proposée.
+  assert.equal(stripeProposable(env({ VERCEL_ENV: "preview", ...STRIPE_TEST })), true);
+});
+
 // ── Les quatre points d'appel lisent la MÊME fonction ─────────────────────
 /* Ce qui COMMANDE, pas ce qui est produit : on ancre sur la condition qui
  * construit le bouton ou qui rend le verdict du serveur, avec sa cible. Et on
@@ -119,6 +177,42 @@ test("les quatre points d'appel importent les deux décisions de lib/payment-ava
   }
 });
 
+test("les quatre points d'appel importent stripeProposable, et plus isStripeEnabled", () => {
+  for (const f of [FICHE, PANIER, CHECKOUT, PAYER]) {
+    const src = lire(f);
+    assert.match(src, /import \{[^}]*\bstripeProposable\b[^}]*\} from "@\/lib\/payment-availability";/, `${f} : import de stripeProposable introuvable`);
+    assert.doesNotMatch(src, /\bisStripeEnabled\b/, `${f} : l'ancien garde Stripe (présence des clés seule) est revenu`);
+  }
+});
+
+test("Stripe : le bouton de la fiche et du panier ne naît que sous stripeProposable()", () => {
+  const fiche = lire(FICHE);
+  assert.match(fiche, /if \(stripeProposable\(\)\) \{\s*options\.push\(\{ rail: "stripe",/);
+  assert.equal((fiche.match(/rail: "stripe"/g) ?? []).length, 1, "un second bouton Stripe échapperait au garde");
+  const panier = lire(PANIER);
+  assert.match(panier, /if \(stripeProposable\(\) && Number\.isFinite\(rate\) && rate > 0\) \{[\s\S]{0,200}options\.push\(\{ rail: "stripe",/);
+  assert.equal((panier.match(/rail: "stripe"/g) ?? []).length, 1);
+});
+
+test("Stripe : railEnabled du checkout REND stripeProposable()", () => {
+  assert.match(lire(CHECKOUT), /function railEnabled\(rail: Rail\): boolean \{\s*if \(rail === "stripe"\) return stripeProposable\(\);/);
+});
+
+test("libellés publics de Stripe : pied de page, /recharges et /ouvrir-ma-boutique lisent la même décision", () => {
+  assert.match(lire("components/site-footer.tsx"), /nom: t\(lang, "footer\.pay\.card"\), etat: etatStripe\(\) \}/);
+  assert.match(lire("app/recharges/page.tsx"), /\{stripeProposable\(\) \? t\(lang, "footer\.stripe"\) : t\(lang, "footer\.stripe\.pending"\)\}/);
+  assert.match(lire("app/ouvrir-ma-boutique/page.tsx"), /t\(lang, stripeProposable\(\) \? "footer\.pay\.active" : "footer\.pay\.soon"\)/);
+  for (const f of ["components/site-footer.tsx", "app/recharges/page.tsx", "app/ouvrir-ma-boutique/page.tsx"]) {
+    assert.doesNotMatch(lire(f), /\bisStripeEnabled\b/, `${f} : un libellé lirait encore la présence des clés seule`);
+  }
+});
+
+test("fiche sans aucun rail : message générique, et plus « MonCash indisponible »", () => {
+  const fiche = lire(FICHE);
+  assert.match(fiche, /\{aucunRail \? <MessageErreur>\{t\(lang, "availability\.payment\.closed"\)\}<\/MessageErreur> : \(/);
+  assert.doesNotMatch(fiche, /availability\.moncash\.unavailable/);
+});
+
 test("fiche : les boutons Kobara (NatCash et MonCash via Kobara) ne naissent que sous kobaraProposable()", () => {
   const src = lire(FICHE);
   assert.match(src, /if \(kobaraProposable\(\)\) \{\s*options\.push\(\{\s*rail: "kobara",\s*kobaraProvider: "natcash",[\s\S]{0,200}if \(process\.env\.KOBARA_MONCASH\?\.trim\(\) === "true"\) \{\s*options\.push\(\{\s*rail: "kobara",\s*kobaraProvider: "moncash",/);
@@ -140,8 +234,17 @@ test("checkout : railEnabled REND kobaraProposable(), et le garde MonCash refuse
   assert.match(src, /if \(rail === "moncash" && finalPriceHtg > 0 && !monCashDirectProposable\(\)\) \{\s*return NextResponse\.json\(/);
 });
 
-test("paiement groupé : railOuvert REND les deux mêmes fonctions", () => {
+test("paiement groupé : railOuvert REND les trois mêmes fonctions", () => {
   const src = lire(PAYER);
-  assert.match(src, /function railOuvert\(rail: RailGroupe\): boolean \{\s*if \(rail === "stripe"\) return isStripeEnabled\(\);\s*if \(rail === "kobara"\) return kobaraProposable\(\);\s*return monCashDirectProposable\(\);\s*\}/);
+  assert.match(src, /function railOuvert\(rail: RailGroupe\): boolean \{\s*if \(rail === "stripe"\) return stripeProposable\(\);\s*if \(rail === "kobara"\) return kobaraProposable\(\);\s*return monCashDirectProposable\(\);\s*\}/);
   assert.match(src, /!railOuvert\(rail\)\) \{\s*return NextResponse\.json\(\{ error: t\(lang, "api\.rail\.unavailable"\) \}, \{ status: 422 \}\);/);
+});
+
+test("le message générique existe dans les quatre langues et ne nomme aucun rail", () => {
+  for (const lang of LANGS) {
+    const m = DICT[lang]["availability.payment.closed"];
+    assert.ok(m?.trim(), `${lang} : message absent`);
+    assert.match(m, /Zabelie/, `${lang} : le message dit où le paiement n'est pas ouvert`);
+    assert.doesNotMatch(m, /moncash|natcash|kobara|stripe|zelle/i, `${lang} : le message générique ne nomme pas un seul rail`);
+  }
 });

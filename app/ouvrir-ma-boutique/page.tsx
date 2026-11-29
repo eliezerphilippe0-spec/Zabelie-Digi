@@ -12,8 +12,7 @@ import type { SellerPricing } from "@/lib/seller-pricing";
 import { SellerPricingPanel } from "@/components/seller-pricing-panel";
 import { EXEMPLE_HTG, formaterTaux } from "@/components/commission-annonce";
 import { MATURATION_DAYS } from "@/lib/escrow";
-import { getMonCashAvailability, MONCASH_AVAILABILITY_LABELS } from "@/lib/payment-availability";
-import { isStripeEnabled } from "@/lib/stripe-config";
+import { getMonCashAvailability, MONCASH_AVAILABILITY_LABELS, stripeProposable } from "@/lib/payment-availability";
 import { POLICY_PATH } from "@/lib/policy";
 import { signalerConfigAbsente } from "@/lib/diagnostic";
 import { EtalPage, type EtalLabels, type EtalTarifs } from "@/components/etal-page";
@@ -142,7 +141,7 @@ function libelles(lang: Lang, lecture: Lecture): EtalLabels {
       lede: t(lang, "etal.loin.lede"),
       carte: t(lang, "etal.loin.carte", {
         carte: t(lang, "footer.pay.card"),
-        etat: t(lang, isStripeEnabled() ? "footer.pay.active" : "footer.pay.soon"),
+        etat: t(lang, stripeProposable() ? "footer.pay.active" : "footer.pay.soon"),
       }),
     },
     colo: {

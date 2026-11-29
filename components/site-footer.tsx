@@ -5,9 +5,8 @@ import { FooterSection } from "@/components/footer-section";
 import { getLang } from "@/lib/i18n-server";
 import { t, type I18nKey } from "@/lib/i18n";
 import { POLICY_PATH } from "@/lib/policy";
-import { etatDisponibilite, getKobaraAvailability, getMonCashAvailability, type EtatPaiement } from "@/lib/payment-availability";
+import { etatDisponibilite, etatStripe, getKobaraAvailability, getMonCashAvailability, type EtatPaiement } from "@/lib/payment-availability";
 import { isZelleEnabled } from "@/lib/zelle";
-import { isStripeEnabled } from "@/lib/stripe-config";
 import { whatsappHref } from "@/lib/whatsapp";
 
 /*
@@ -48,7 +47,7 @@ export async function SiteFooter() {
   const paiements: { nom: string; etat: Etat }[] = [
     { nom: "MonCash", etat: etatDisponibilite(getMonCashAvailability(), "off") },
     { nom: "NatCash", etat: etatDisponibilite(getKobaraAvailability(), "soon") },
-    { nom: t(lang, "footer.pay.card"), etat: isStripeEnabled() ? "active" : "soon" },
+    { nom: t(lang, "footer.pay.card"), etat: etatStripe() },
     ...(isZelleEnabled() ? [{ nom: "Zelle (USD)", etat: "manual" as Etat }] : []),
   ];
 

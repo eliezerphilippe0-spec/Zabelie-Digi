@@ -233,6 +233,25 @@ test("production : Kobara avec ses deux clés mais sans mode live valide est ref
   }
 });
 
+test("production : Stripe sans clé sk_live_ est refusé avant toute commande", async () => {
+  /* Même décision (2026-11-28), VRAI garde (`stripeProposable` via
+   * `route-harness`). Le cas positif (sk_live_) est tenu par
+   * `tests/panier-groupe.test.ts` PG17 : cette fixture ne double pas
+   * l'opérateur Stripe. */
+  const base = { STRIPE_WEBHOOK_SECRET: "fixture", USD_HTG_RATE: "132" };
+  for (const env of [
+    { VERCEL_ENV: "production", ...base, STRIPE_SECRET_KEY: "sk_test_fixture" },
+    { VERCEL_ENV: "production", ...base },
+  ]) {
+    const f = fixture({ env });
+    const res = await f.post(KEY, { rail: "stripe" });
+    assert.equal(res.status, 422);
+    assert.equal((await res.json()).error, t("fr", "api.rail.unavailable"));
+    assert.equal(f.orders.size, 0); assert.equal(f.payments.size, 0);
+    assert.equal(f.stockCalls.length, 0); assert.equal(f.operatorCalls.length, 0);
+  }
+});
+
 function zellePage(f: ReturnType<typeof fixture>) {
   let instructionsRead = 0;
   const page = loadRoute("app/paiement/zelle/[orderId]/page.tsx", {

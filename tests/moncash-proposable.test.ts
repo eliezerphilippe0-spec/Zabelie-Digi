@@ -74,7 +74,7 @@ test("fiche et panier : le bouton MonCash n'est construit que sous le garde, et 
   assert.match(fiche, /if \(monCashDirectProposable\(\)\) \{\s*options\.push\(\{ rail: "moncash",/);
   assert.equal((fiche.match(/rail: "moncash"/g) ?? []).length, 1, "un second bouton MonCash direct échapperait au garde");
   assert.match(fiche, /const aucunRail = buildBuyOptions\([^;]*\)\.length === 0;/);
-  assert.match(fiche, /\{aucunRail \? <MessageErreur>\{t\(lang, "availability\.moncash\.unavailable"\)\}<\/MessageErreur> : \(\s*<BuyButton/);
+  assert.match(fiche, /\{aucunRail \? <MessageErreur>\{t\(lang, "availability\.payment\.closed"\)\}<\/MessageErreur> : \(\s*<BuyButton/);
   const panier = lire("app/panier/page.tsx");
   assert.match(panier, /if \(monCashDirectProposable\(\)\) options\.push\(\{ rail: "moncash",/);
   assert.equal((panier.match(/rail: "moncash"/g) ?? []).length, 1);

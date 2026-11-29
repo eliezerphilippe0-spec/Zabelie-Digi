@@ -1,6 +1,6 @@
 import { recommendationAttribution } from "@/lib/product-offers";
 import { offerAttribution } from "@/lib/product-offers-server";
-import { getKobaraAvailability, kobaraProposable, monCashDirectProposable } from "@/lib/payment-availability";
+import { getKobaraAvailability, kobaraProposable, monCashDirectProposable, stripeProposable } from "@/lib/payment-availability";
 import { cookies } from "next/headers";
 import { readSellerPricing } from "@/lib/seller-pricing-server";
 import { attributedSource, SALE_SOURCE_COOKIE } from "@/lib/sale-attribution";
@@ -17,7 +17,7 @@ import { requireActiveAccount } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isDownloadable, isDigitalKind, isTrackedStockKind, isProductKind } from "@/lib/product-kind";
 import { createPayment, resolveMonCashMode } from "@/lib/moncash";
-import { createStripeCheckout, isStripeEnabled } from "@/lib/stripe";
+import { createStripeCheckout } from "@/lib/stripe";
 import { isZelleEnabled } from "@/lib/zelle";
 import {
   createKobaraPayment,
@@ -77,7 +77,7 @@ const RAIL_GRATIS = "gratis" as const;
 type Rail = (typeof RAILS)[number];
 
 function railEnabled(rail: Rail): boolean {
-  if (rail === "stripe") return isStripeEnabled();
+  if (rail === "stripe") return stripeProposable();
   if (rail === "zelle") return isZelleEnabled();
   /* ⚠️ C'EST ICI QUE LE RAIL KOBARA EXISTE OU N'EXISTE PAS.
    *
