@@ -230,7 +230,8 @@ function grep(dir: string, re: RegExp, out: string[] = []): string[] {
   for (const n of readdirSync(dir)) {
     const p = join(dir, n);
     if (statSync(p).isDirectory()) { if (n !== "node_modules") grep(p, re, out); }
-    else if (/\.tsx?$/.test(n) && re.test(readFileSync(p, "utf8"))) out.push(p);
+    // Séparateurs « / » partout : sous Windows, join() rend des « \ » et la comparaison ci-dessus échouait.
+    else if (/\.tsx?$/.test(n) && re.test(readFileSync(p, "utf8"))) out.push(p.replaceAll("\\", "/"));
   }
   return out;
 }
