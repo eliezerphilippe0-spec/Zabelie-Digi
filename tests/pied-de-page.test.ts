@@ -58,7 +58,8 @@ test("P6 — un moyen de paiement n'est « Actif » qu'en production", () => {
   assert.equal(etatDisponibilite("unavailable", "soon"), "soon");
   assert.equal(etatDisponibilite("unavailable", "off"), "off");
   assert.match(SRC, /nom: "MonCash", etat: etatDisponibilite\(getMonCashAvailability\(\), "off"\)/);
-  assert.match(SRC, /etat: isStripeEnabled\(\) \? "active" : "soon"/);
+  // Stripe : la pastille lit la même décision que le bouton (`etatStripe` ⇔ `stripeProposable`).
+  assert.match(SRC, /nom: t\(lang, "footer\.pay\.card"\), etat: etatStripe\(\) \}/);
 });
 
 test("P7 — sans JavaScript, les rubriques sont OUVERTES (le repli n'est qu'une amélioration)", () => {

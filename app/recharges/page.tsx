@@ -7,9 +7,8 @@ import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { getLang } from "@/lib/i18n-server";
 import { t } from "@/lib/i18n";
-import { getMonCashAvailability, getNatCashAvailabilityKey, MONCASH_AVAILABILITY_LABELS } from "@/lib/payment-availability";
+import { getMonCashAvailability, getNatCashAvailabilityKey, MONCASH_AVAILABILITY_LABELS, stripeProposable } from "@/lib/payment-availability";
 import { isZelleEnabled } from "@/lib/zelle";
-import { isStripeEnabled } from "@/lib/stripe-config";
 
 export async function generateMetadata() {
   const lang = await getLang();
@@ -53,7 +52,7 @@ export default async function RechargesPage() {
             <ul className="mt-4 space-y-3 rounded-xl border border-line bg-surface p-4 text-sm" aria-label={t(lang, "availability.details")}>
               <li>{t(lang, MONCASH_AVAILABILITY_LABELS[getMonCashAvailability()])}</li>
               <li>{t(lang, isZelleEnabled() ? "availability.zelle" : "availability.zelle.unavailable")}</li>
-              <li>{isStripeEnabled() ? t(lang, "footer.stripe") : t(lang, "footer.stripe.pending")}</li>
+              <li>{stripeProposable() ? t(lang, "footer.stripe") : t(lang, "footer.stripe.pending")}</li>
               <li>{t(lang, getNatCashAvailabilityKey())}</li>
             </ul>
             <p className="mt-3 text-xs text-mist">{trustLabels.statusNote}</p>

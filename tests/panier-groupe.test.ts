@@ -33,6 +33,9 @@ type Fixture = {
 /* Les deux secrets Kobara en mode test : hors production, c'est ce qui ouvre le
  * rail (`kobaraProposable`, le VRAI garde lu sur l'environnement de la route). */
 const KOBARA_TEST = { KOBARA_SECRET_KEY: "kbr_sk_test_fixture", KOBARA_WEBHOOK_SECRET: "fixture" };
+/* Stripe configuré avec une clé de test : hors production, c'est ce qui ouvre le
+ * rail (`stripeProposable`, le VRAI garde lu sur l'environnement de la route). */
+const STRIPE_TEST = { STRIPE_SECRET_KEY: "sk_test_fixture", STRIPE_WEBHOOK_SECRET: "fixture", USD_HTG_RATE: "132" };
 
 const ARTICLES = [
   { product_id: "p1", product: { seller_id: "s1", title: "Livre A" } },
@@ -83,7 +86,6 @@ function monter(f: Fixture = {}) {
       resolveMonCashMode: () => ({ mode: "sandbox" }),
     },
     "@/lib/stripe": {
-      isStripeEnabled: () => true,
       createStripeCheckout: async (a: unknown) => { operateur.push(["stripe", a]); return { redirectUrl: "https://stripe.test", sessionId: "cs_1" }; },
     },
     "@/lib/kobara": {
@@ -102,7 +104,7 @@ function monter(f: Fixture = {}) {
         return Response.json({ orderId: `o-${corps.productId}`, amountHtg: 1 });
       },
     },
-  }, { ...KOBARA_TEST, ...(f.env ?? {}) });
+  }, { ...KOBARA_TEST, ...STRIPE_TEST, ...(f.env ?? {}) });
   const payer = () =>
     route.POST(new Request("https://zabelie.test/api/panier/payer", {
       method: "POST",
@@ -335,5 +337,37 @@ test("PG16 — hors production, rien ne change : sandbox et clés Kobara de test
   for (const vercel of [{}, { VERCEL_ENV: "preview" }] as Record<string, string>[]) {
     assert.equal((await monter({ rail: "moncash", env: { ...vercel, MONCASH_MODE: "sandbox" } }).payer()).status, 200);
     assert.equal((await monter({ rail: "kobara", env: { ...vercel } }).payer()).status, 200);
+  }
+});
+
+/* ── STRIPE en production (2026-11-28, même règle) ───────────────────────────
+ * Le garde est le VRAI `stripeProposable`, lu sur l'environnement de la route.
+ * Connu-positif (clé `sk_live_`) et connu-négatif (clé `sk_test_`, aucune clé)
+ * sur la même route, avec le même total scellé. */
+const STRIPE_SCELLE = { leader_order_id: "o-p1", total_htg: 4000, expected_usd_cents: 3071 };
+
+test("PG17 — production + clé Stripe sk_live_ : paiement groupé par carte accepté", async () => {
+  const m = monter({ rail: "stripe", scelle: STRIPE_SCELLE, env: { ...PROD, STRIPE_SECRET_KEY: "sk_live_fixture" } });
+  assert.equal((await m.payer()).status, 200);
+  assert.equal(m.operateur[0][0], "stripe");
+});
+
+for (const [nom, env] of [
+  ["clé sk_test_", { ...PROD, STRIPE_SECRET_KEY: "sk_test_fixture" }],
+  ["aucune clé secrète", { ...PROD, STRIPE_SECRET_KEY: "" }],
+] as const) {
+  test(`PG18 — production, Stripe avec ${nom} : 422 avant tout groupe, commande ou opérateur`, async () => {
+    const m = monter({ rail: "stripe", scelle: STRIPE_SCELLE, env });
+    const res = await m.payer();
+    assert.equal(res.status, 422);
+    assert.equal(m.rpc.length, 0, "aucune RPC : le groupe n'est pas ouvert");
+    assert.equal(m.appels.length, 0, "aucune commande");
+    assert.equal(m.operateur.length, 0, "aucun opérateur");
+  });
+}
+
+test("PG19 — hors production, Stripe avec une clé de test reste accepté (non-régression)", async () => {
+  for (const vercel of [{}, { VERCEL_ENV: "preview" }] as Record<string, string>[]) {
+    assert.equal((await monter({ rail: "stripe", scelle: STRIPE_SCELLE, env: { ...vercel } }).payer()).status, 200);
   }
 });

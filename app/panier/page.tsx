@@ -12,8 +12,7 @@ import { t } from "@/lib/i18n";
 import { isProductKind, isDownloadable } from "@/lib/product-kind";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CartPayAll, type OptionPanier } from "@/components/cart-pay-all";
-import { isStripeEnabled } from "@/lib/stripe";
-import { kobaraProposable, monCashDirectProposable } from "@/lib/payment-availability";
+import { kobaraProposable, monCashDirectProposable, stripeProposable } from "@/lib/payment-availability";
 import { usdCentsFromHtg, formatUsd } from "@/lib/payment-utils";
 import type { Lang } from "@/lib/i18n";
 import { Prix } from "@/components/prix";
@@ -263,7 +262,7 @@ function optionsPanier(lang: Lang, total: number, prix: number[]): OptionPanier[
     }
   }
   const rate = Number(process.env.USD_HTG_RATE);
-  if (isStripeEnabled() && Number.isFinite(rate) && rate > 0) {
+  if (stripeProposable() && Number.isFinite(rate) && rate > 0) {
     // La somme des montants USD PAR ARTICLE : c'est ce que le serveur scelle.
     const usd = formatUsd(prix.reduce((n, p) => n + usdCentsFromHtg(p, rate), 0));
     options.push({ rail: "stripe", label: t(lang, "product.pay.stripe", { usd }) });

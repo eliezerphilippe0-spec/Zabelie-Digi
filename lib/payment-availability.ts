@@ -1,5 +1,6 @@
 import { resolveMonCashMode } from "@/lib/moncash";
 import { isKobaraEnabled, resolveKobaraMode } from "@/lib/kobara";
+import { isStripeEnabled } from "@/lib/stripe-config";
 import type { I18nKey } from "@/lib/i18n";
 
 export type MonCashAvailability = "production" | "sandbox" | "unavailable";
@@ -82,6 +83,45 @@ export function kobaraProposable(env: NodeJS.ProcessEnv = process.env): boolean 
     return isKobaraEnabled(env.KOBARA_SECRET_KEY ?? "", env.KOBARA_WEBHOOK_SECRET ?? "");
   }
   return getKobaraAvailability(env) === "production";
+}
+
+/**
+ * LE RAIL STRIPE (carte, USD) PEUT-IL ÊTRE PROPOSÉ ? (2026-11-28, même règle du
+ * porteur que MonCash direct et Kobara)
+ *
+ * SOURCE UNIQUE de la décision pour Stripe, appelée aux quatre mêmes endroits
+ * (fiche, panier, checkout, paiement groupé). Ne porte que sur la PROPOSITION
+ * et la CRÉATION d'un nouveau paiement : les webhooks et la réconciliation des
+ * paiements déjà créés lisent toujours `isStripeEnabled`.
+ *
+ * Sur la PRODUCTION (`VERCEL_ENV`), vrai SEULEMENT si `getStripeAvailability`
+ * — la lecture qui fait aussi le libellé public — vaut « production » : ce
+ * qu'exige déjà `isStripeEnabled` (clé, secret de webhook, taux) ET une clé
+ * secrète `sk_live_`. Avant, une clé `sk_test_` posée en production ouvrait le
+ * bouton et la pastille « Actif », pendant que la commande s'enregistrait avec
+ * `zabelie_payment_is_live = false`.
+ *
+ * ⚠️ Hors production, IDENTIQUE à l'ancien garde (`isStripeEnabled`) : rien ne
+ * change pour le local, les Preview ni les e2e.
+ */
+export function stripeProposable(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.VERCEL_ENV !== "production") return isStripeEnabled(env);
+  return getStripeAvailability(env) === "production";
+}
+
+/** Disponibilité de Stripe : « production » = configuré avec une clé `sk_live_`,
+ *  « sandbox » = configuré avec une autre clé (de test), sinon « unavailable ». */
+export function getStripeAvailability(env: NodeJS.ProcessEnv = process.env): MonCashAvailability {
+  if (!isStripeEnabled(env)) return "unavailable";
+  return env.STRIPE_SECRET_KEY?.trim().startsWith("sk_live_") ? "production" : "sandbox";
+}
+
+/** Pastille et libellés publics de Stripe : « Actif » ⇔ `stripeProposable`.
+ *  En production avec une clé de test : « En test » ; sans configuration :
+ *  « Bientôt ». Hors production, identique à l'ancien `isStripeEnabled() ?
+ *  "active" : "soon"`. */
+export function etatStripe(env: NodeJS.ProcessEnv = process.env): EtatPaiement {
+  return stripeProposable(env) ? "active" : etatDisponibilite(getStripeAvailability(env), "soon");
 }
 
 export function getKobaraAvailability(env: NodeJS.ProcessEnv = process.env): MonCashAvailability {

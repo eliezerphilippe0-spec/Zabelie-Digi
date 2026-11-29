@@ -6,10 +6,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireActiveAccount } from "@/lib/auth";
 import { rateLimit } from "@/lib/zabelie-rate-limit";
 import { createPayment, resolveMonCashMode } from "@/lib/moncash";
-import { createStripeCheckout, isStripeEnabled } from "@/lib/stripe";
+import { createStripeCheckout } from "@/lib/stripe";
 import { createKobaraPayment, isKobaraProvider, kobaraCap, type KobaraProvider } from "@/lib/kobara";
 import { persistPaymentSession, railCap } from "@/lib/payment-utils";
-import { kobaraProposable, monCashDirectProposable } from "@/lib/payment-availability";
+import { kobaraProposable, monCashDirectProposable, stripeProposable } from "@/lib/payment-availability";
 import { couponApplies, normalizeCouponCode, type CouponRow } from "@/lib/zabelie-coupons";
 import { inscrireContexteGroupe } from "@/lib/panier-groupe-contexte";
 import { POST as checkoutArticle } from "@/app/api/checkout/route";
@@ -48,7 +48,7 @@ const RAILS_GROUPE = ["moncash", "kobara", "stripe"] as const;
 type RailGroupe = (typeof RAILS_GROUPE)[number];
 
 function railOuvert(rail: RailGroupe): boolean {
-  if (rail === "stripe") return isStripeEnabled();
+  if (rail === "stripe") return stripeProposable();
   // Kobara et MonCash direct : mêmes fonctions que la fiche, le panier et le
   // checkout (`lib/payment-availability.ts`). Sur la production, fermés tant
   // que leur disponibilité publique ne vaut pas « production ».
