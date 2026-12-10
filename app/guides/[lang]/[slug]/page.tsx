@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
-import { BUYING_GUIDES, guideHref } from "@/lib/buying-guides";
+import { BUYING_GUIDES, guideHref, guideMeta } from "@/lib/buying-guides";
 import { t, isLang, LANGS } from "@/lib/i18n";
 import { NOMS_LANGUES } from "@/lib/noms-langues";
 import { partage } from "@/lib/meta-page";
@@ -19,8 +19,8 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
   const { lang, guide } = await resolve(params);
   const title = `${t(lang, guide.title)} — Zabelie`;
   const description = t(lang, guide.intro);
-  const canonical = guideHref(lang, guide.slug);
-  return { title, description, alternates: { canonical, languages: { ...Object.fromEntries(LANGS.map((l) => [l, `${siteUrl()}${guideHref(l, guide.slug)}`])), "x-default": `${siteUrl()}${guideHref("fr", guide.slug)}` } }, ...partage(lang, title, description, canonical, "article") };
+  const meta = guideMeta(lang, guide.slug);
+  return { title, description, ...meta, ...partage(lang, title, description, meta.alternates.canonical, "article") };
 }
 export default async function BuyingGuidePage({ params }: { params: Promise<{ lang: string; slug: string }> }) {
   const { lang, guide } = await resolve(params);

@@ -254,8 +254,52 @@ for (const etat of ["vide", "rayons_vides", "peuple", "panne"] as const) {
     }
     assert.ok(!urls.includes("https://zabelie.test/en/categories"));
     assert.ok(!urls.includes("https://zabelie.test/es/categories"));
+    // Lot 2 (2026-12-09) : aucune adresse en/es, ni déclarée ni en hreflang.
+    const enEs = /\/(en|es)(\/|$)/;
+    // `.join` et pas `deepEqual([])` : le tableau vient du contexte `vm` du harnais, autre prototype.
+    assert.equal(urls.filter((u) => enEs.test(new URL(u).pathname)).join(" "), "", "le sitemap annonce une page en/es servie en noindex");
+    for (const ligne of lignes) for (const cle of Object.keys(ligne.alternates?.languages ?? {})) assert.ok(cle === "ht" || cle === "fr" || cle === "x-default", `hreflang ${cle} sur ${ligne.url}`);
+    for (const lang of ["ht", "fr"]) {
+      assert.ok(urls.includes(`https://zabelie.test/${lang}/aide`));
+      assert.ok(urls.includes(`https://zabelie.test/guides/${lang}/acheter-en-haiti`));
+    }
     if (etat === "peuple") assert.deepEqual(JSON.parse(JSON.stringify(lignes.find(ligne => ligne.url === "https://zabelie.test/fr/categories")?.alternates)), {
       languages: { ht: "https://zabelie.test/ht/categories", fr: "https://zabelie.test/fr/categories", "x-default": "https://zabelie.test/fr/categories" },
     });
   });
 }
+
+/* ───────────────────────────────────────────────────────────────────────────
+ * N7 — LOT 2 (2026-12-09) : guides et pages éditoriales en/es, servis mais
+ * NON indexés. `/en` et `/es` sont des 404, et seules `ht`/`fr` ont une adresse
+ * indexée (lib/langue-url.ts) : annoncer `/en/aide` ou `/guides/es/…` en
+ * hreflang contredisait la règle du site.
+ *
+ * Ce qui COMMANDE : la fonction exécutée (`guideMeta`, `metaLangue`) et sa
+ * LIAISON au `return` de `generateMetadata` (`const x = f(...)` puis `...x`).
+ * ------------------------------------------------------------------------ */
+test("N7 — guideMeta : en/es en noindex, canonique et hreflang ht/fr seulement", () => {
+  for (const slug of [undefined, "acheter-en-haiti"]) {
+    for (const lang of ["en", "es"] as const) {
+      const m = guides.guideMeta(lang, slug);
+      assert.deepEqual(m.robots, { index: false, follow: true });
+      assert.equal(m.alternates.canonical, guides.guideHref("fr", slug));
+      assert.deepEqual(Object.keys(m.alternates.languages).sort(), ["fr", "ht", "x-default"]);
+    }
+    for (const lang of ["ht", "fr"] as const) {
+      const m = guides.guideMeta(lang, slug);
+      assert.equal(m.robots, undefined);
+      assert.equal(m.alternates.canonical, guides.guideHref(lang, slug));
+    }
+  }
+});
+
+test("N7 — les pages guides et éditoriales branchent leur meta sur ces fonctions", () => {
+  for (const [fichier, appel] of [
+    ["app/aide/page.tsx", /const langue = metaLangue\("\/aide", lang\);\s*return \{[^}]{0,60}\.\.\.langue,/],
+    ["app/a-propos/page.tsx", /const langue = metaLangue\("\/a-propos", lang\);\s*return \{[^}]{0,60}\.\.\.langue,/],
+    ["app/recharges/page.tsx", /const langue = metaLangue\("\/recharges", lang\);\s*return \{[^}]{0,60}\.\.\.langue,/],
+    ["app/guides/[lang]/page.tsx", /const meta = guideMeta\(lang\);\s*return \{[^}]{0,60}\.\.\.meta,/],
+    ["app/guides/[lang]/[slug]/page.tsx", /const meta = guideMeta\(lang, guide\.slug\);\s*return \{[^}]{0,60}\.\.\.meta,/],
+  ] as const) assert.match(lire(fichier), appel, `${fichier} : la meta en/es doit venir de la fonction partagée`);
+});

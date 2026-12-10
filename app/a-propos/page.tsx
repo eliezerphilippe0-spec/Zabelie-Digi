@@ -1,4 +1,4 @@
-import { editorialAlternates } from "@/lib/editorial-routing";
+import { metaLangue } from "@/lib/langue-url";
 import { partage } from "@/lib/meta-page";
 import Image from "next/image";
 import Link from "next/link";
@@ -11,8 +11,8 @@ export async function generateMetadata() {
   const lang = await getLang();
   const title = t(lang, "about.title");
   const description = t(lang, "about.intro");
-  const alternates = editorialAlternates("/a-propos", lang);
-  return { title, description, alternates, ...partage(lang, title, description, alternates.canonical) };
+  const langue = metaLangue("/a-propos", lang);
+  return { title, description, ...langue, ...partage(lang, title, description, langue.alternates.canonical) };
 }
 
 export default async function AboutPage() {

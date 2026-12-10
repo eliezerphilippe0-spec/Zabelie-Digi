@@ -1,6 +1,6 @@
 import { getTopupAvailability } from "@/lib/topup-availability";
 import { marketplaceCopy } from "@/lib/marketplace-copy";
-import { editorialAlternates } from "@/lib/editorial-routing";
+import { metaLangue } from "@/lib/langue-url";
 import { partage } from "@/lib/meta-page";
 import Link from "next/link";
 import { SiteNav } from "@/components/site-nav";
@@ -14,8 +14,8 @@ export async function generateMetadata() {
   const lang = await getLang();
   const title = `${t(lang, "recharges.title")} — Zabelie`;
   const description = t(lang, "recharges.intro");
-  const alternates = editorialAlternates("/recharges", lang);
-  return { title, description, alternates, ...partage(lang, title, description, alternates.canonical) };
+  const langue = metaLangue("/recharges", lang);
+  return { title, description, ...langue, ...partage(lang, title, description, langue.alternates.canonical) };
 }
 
 export default async function RechargesPage() {

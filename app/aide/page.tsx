@@ -1,4 +1,4 @@
-import { editorialAlternates } from "@/lib/editorial-routing";
+import { metaLangue } from "@/lib/langue-url";
 import { partage } from "@/lib/meta-page";
 import { BUYING_GUIDES, guideHref } from "@/lib/buying-guides";
 import Link from "next/link";
@@ -15,8 +15,8 @@ export async function generateMetadata() {
   const lang = await getLang();
   const title = `${t(lang, "aide.title")} — Zabelie`;
   const description = t(lang, "aide.sub");
-  const alternates = editorialAlternates("/aide", lang);
-  return { title, description, alternates, ...partage(lang, title, description, alternates.canonical) };
+  const langue = metaLangue("/aide", lang);
+  return { title, description, ...langue, ...partage(lang, title, description, langue.alternates.canonical) };
 }
 
 /**

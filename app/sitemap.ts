@@ -1,14 +1,13 @@
-import { EDITORIAL_PATHS, editorialAlternates } from "@/lib/editorial-routing";
+import { EDITORIAL_PATHS } from "@/lib/editorial-routing";
 import { CATALOGUE_UNIVERSES, catalogueUniverse } from "@/lib/catalogue-universes";
-import { BUYING_GUIDES, guideHref } from "@/lib/buying-guides";
-import { LANGS } from "@/lib/i18n";
+import { BUYING_GUIDES, guideHref, guideMeta } from "@/lib/buying-guides";
 import type { MetadataRoute } from "next";
 import { getProductsForSitemap } from "@/lib/products";
 import { getBoutikSlug } from "@/lib/creators";
 import { hrefBoutique } from "@/lib/boutique-href";
 import { getMenuRayons, rayonsPeuples } from "@/lib/taxonomy";
 import { siteUrl } from "@/lib/site-url";
-import { LANGS_INDEXEES, cheminLocalise, estCheminLocalisable } from "@/lib/langue-url";
+import { LANGS_INDEXEES, cheminLocalise, estCheminLocalisable, metaLangue } from "@/lib/langue-url";
 
 export const dynamic = "force-dynamic";
 
@@ -90,13 +89,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Only stocked departments belong in the discovery sitemap. No invented lastModified dates.
   const rayonRoutes: MetadataRoute.Sitemap = rayons.filter((r) => !r.vide).flatMap((r) => declinaisons(r.href, 0.6));
 
-  const guideRoutes: MetadataRoute.Sitemap = LANGS.flatMap((lang) => [undefined, ...BUYING_GUIDES.map((guide) => guide.slug)].map((slug) => ({
+  /* Guides et pages éditoriales : seules les versions `ht` et `fr` sont
+   * déclarées, avec les mêmes hreflang que leurs pages (`guideMeta`,
+   * `metaLangue`). Les versions `en`/`es` sont servies en `noindex` : les
+   * annoncer ici contredirait leur propre balise. */
+  const absolues = (languages: Record<string, string>) =>
+    Object.fromEntries(Object.entries(languages).map(([cle, href]) => [cle, `${base}${href}`]));
+  const guideRoutes: MetadataRoute.Sitemap = LANGS_INDEXEES.flatMap((lang) => [undefined, ...BUYING_GUIDES.map((guide) => guide.slug)].map((slug) => ({
     url: `${base}${guideHref(lang, slug)}`,
-    alternates: { languages: Object.fromEntries(LANGS.map((l) => [l, `${base}${guideHref(l, slug)}`])) },
+    alternates: { languages: absolues(guideMeta(lang, slug).alternates.languages) },
   })));
-  const editorialRoutes: MetadataRoute.Sitemap = EDITORIAL_PATHS.flatMap((path) => LANGS.map((lang) => ({
-    url: `${base}/${lang}${path}`,
-    alternates: { languages: Object.fromEntries(Object.entries(editorialAlternates(path, lang).languages).map(([key, href]) => [key, `${base}${href}`])) },
+  const editorialRoutes: MetadataRoute.Sitemap = EDITORIAL_PATHS.flatMap((path) => LANGS_INDEXEES.map((lang) => ({
+    url: `${base}${cheminLocalise(path, lang)}`,
+    alternates: { languages: absolues(metaLangue(path, lang).alternates.languages) },
   })));
   return [...editorialRoutes, ...staticRoutes, ...rayonRoutes, ...productRoutes, ...creatorRoutes, ...guideRoutes];
 }
