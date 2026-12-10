@@ -1,4 +1,5 @@
 import type { Lang } from "@/lib/i18n";
+import { EDITORIAL_PATHS } from "@/lib/editorial-routing";
 
 /**
  * LA LANGUE DANS L'URL — `/ht/…` et `/fr/…` (docs/47 §3).
@@ -63,9 +64,24 @@ export function langueDeLUrl(chemin: string): { lang: LangIndexee; base: string 
   return estCheminLocalisable(base) ? { lang: m[1] as LangIndexee, base } : null;
 }
 
-/** `("/produit/x", "ht")` → `/ht/produit/x` ; `("/", "fr")` → `/fr`. La requête suit le chemin. */
-export function cheminLocalise(base: string, lang: LangIndexee): string {
+/**
+ * `("/produit/x", "ht")` → `/ht/produit/x` ; `("/", "fr")` → `/fr`. La requête suit le chemin.
+ *
+ * Sert aussi aux LIENS INTERNES (lot SEO du 2026-12-09) : une carte produit
+ * qui pointe vers `/produit/x` alors que la canonique est `/fr/produit/x`
+ * fabrique un lien vers une adresse non canonique. D'où deux replis, pour
+ * qu'un appelant puisse lui passer n'importe quel lien sans risque :
+ *   • langue `en`/`es` (servie par le cookie) → le chemin revient TEL QUEL :
+ *     un préfixe `/fr/` ferait basculer le visiteur en français (le proxy
+ *     réécrit le cookie à l'arrivée sur `/fr/…`) ;
+ *   • chemin sans adresse par langue (`/panier`, `/createur/<id>`) → tel quel :
+ *     `/fr/panier` serait un 404. Les pages éditoriales (`/aide`…) ont leurs
+ *     propres routes `/fr/aide`, elles sont préfixées.
+ */
+export function cheminLocalise(base: string, lang: Lang): string {
   const [chemin, requete] = base.split(/\?(.*)/s, 2);
+  const prefixable = estCheminLocalisable(chemin) || (EDITORIAL_PATHS as readonly string[]).includes(chemin);
+  if (!estLangIndexee(lang) || !prefixable) return base;
   return `/${lang}${chemin === "/" ? "" : chemin}${requete ? `?${requete}` : ""}`;
 }
 

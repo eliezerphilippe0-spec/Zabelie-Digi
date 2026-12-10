@@ -1,0 +1,134 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import * as React from "react";
+import * as jsxRuntime from "react/jsx-runtime";
+import { renderToStaticMarkup } from "react-dom/server";
+import { NextResponse } from "next/server";
+import { loadRoute } from "./helpers/route-harness";
+import * as langueUrl from "../lib/langue-url";
+import { cheminLocalise } from "../lib/langue-url";
+import { ProductCard } from "../components/product-card";
+import { CategoryChips } from "../components/category-chips";
+import type { ProductView } from "../lib/products";
+
+/**
+ * COHÉRENCE DES URLS — lot SEO du 2026-12-09 (zabelie.com mesuré le même jour).
+ *
+ * Les canoniques sont préfixées par la langue servie (`/fr/produit/x`), mais les
+ * liens internes, le JSON-LD et la canonique de `/createur/<id>` visaient encore
+ * l'adresse sans préfixe : chaque lien interne pointait vers une page qui se
+ * déclare elle-même non canonique.
+ *
+ * Les gardes ci-dessous EXÉCUTENT le code (rendu HTML, route, metadata) quand
+ * c'est possible ; les assertions structurelles portent sur la liaison
+ * (la valeur passée au `href`), pas sur la présence d'un texte.
+ */
+
+const lire = (p: string) => readFileSync(p, "utf8");
+
+/* ── U1 — l'aide unique : cheminLocalise, avec ses deux replis ─────────── */
+test("U1 — cheminLocalise préfixe ce qui a une adresse par langue, et rien d'autre", () => {
+  assert.equal(cheminLocalise("/produit/kasav", "ht"), "/ht/produit/kasav");
+  assert.equal(cheminLocalise("/boutik/atelier", "fr"), "/fr/boutik/atelier");
+  assert.equal(cheminLocalise("/catalogue?cat=Mode", "fr"), "/fr/catalogue?cat=Mode");
+  assert.equal(cheminLocalise("/aide", "ht"), "/ht/aide", "les pages éditoriales ont leur route /ht/aide");
+  // en/es : servis par le cookie — un préfixe /fr/ ferait basculer le visiteur en français.
+  assert.equal(cheminLocalise("/produit/kasav", "en"), "/produit/kasav");
+  assert.equal(cheminLocalise("/catalogue", "es"), "/catalogue");
+  // Sans adresse par langue : `/fr/panier` ou `/fr/createur/x` seraient des 404.
+  for (const chemin of ["/panier", "/createur/abc", "/aide#faq", "/mes-achats"]) assert.equal(cheminLocalise(chemin, "fr"), chemin);
+});
+
+/* ── U2 — la carte produit vise la canonique ───────────────────────────── */
+const produit = { id: "p1", slug: "kasav", title: "Kasav", creator: "M", creatorId: "s", kind: "physical", sousRayonSlug: null, category: "", priceHTG: 10, sales: 0, ratingAvg: null, ratingCount: 0, accent: "", coverUrl: null, blurb: "", deliveryDays: 1, serviceIncludes: [] } as unknown as ProductView;
+const libelles = (lang: "fr" | "ht" | "en") => ({ kindFile: "", kindService: "", kindPhysical: "", by: "", sales: "", salesOne: "", lang });
+const hrefCarte = (lang: "fr" | "ht" | "en", discovery = false) =>
+  /href="([^"]+)"/.exec(renderToStaticMarkup(React.createElement(ProductCard, { product: produit, labels: libelles(lang), discovery })))?.[1];
+
+test("U2 — ProductCard : /ht/produit/<slug> en kreyòl, sans préfixe en en/es, /decouvrir inchangé", () => {
+  assert.equal(hrefCarte("ht"), "/ht/produit/kasav");
+  assert.equal(hrefCarte("fr"), "/fr/produit/kasav");
+  assert.equal(hrefCarte("en"), "/produit/kasav");
+  assert.equal(hrefCarte("ht", true), "/decouvrir/kasav", "le parcours de découverte (grille tarifaire) ne change pas");
+});
+
+/* ── U3 — les rubriques de l'en-tête : liens préfixés, état actif intact ── */
+test("U3 — CategoryChips : liens préfixés, aria-current comparé sur le chemin sans préfixe", () => {
+  const html = renderToStaticMarkup(React.createElement(CategoryChips, {
+    lang: "ht",
+    rayons: [],
+    labels: { all: "Tout", more: "+", nav: "Rayons" },
+    links: [{ href: "/catalogue?univers=objets", label: "Objets" }, { href: "/aide", label: "Aide" }],
+    activeHref: "/catalogue?univers=objets",
+  }));
+  const liens = [...html.matchAll(/<a ([^>]*)>/g)].map((m) => m[1]);
+  assert.ok(liens.some((a) => a.includes('href="/ht/catalogue"')), "lien « tout le catalogue » préfixé");
+  assert.ok(liens.some((a) => a.includes('aria-current="page"') && a.includes('href="/ht/catalogue?univers=objets"')), "l'état actif suit le lien préfixé");
+  assert.ok(liens.some((a) => a.includes('href="/ht/aide"')));
+  assert.ok(!liens.some((a) => /href="\/catalogue/.test(a)), "aucun lien sans préfixe");
+});
+
+/* ── U4 — fiche produit : lien retour et lien vendeur ─────────────────── */
+test("U4 — fiche produit : retour au catalogue et lien vendeur vers les adresses canoniques", () => {
+  const src = lire("app/produit/[slug]/page.tsx");
+  assert.match(src, /href=\{cheminLocalise\("\/catalogue", lang\)\}\s*className="inline-flex min-h-11 items-center text-sm text-mist hover:text-cloud"\s*>\s*\{t\(lang, "product\.back"\)\}/);
+  // Liaison : `boutikSlug` est le résultat de getBoutikSlug(creatorId), puis passé à hrefBoutique.
+  assert.match(src, /const \[reviews, physical, medias, compareHtg, flash, boutikSlug\] = await Promise\.all\(\[[\s\S]*?product\.creatorId \? getBoutikSlug\(product\.creatorId\)\.catch\(\(\) => null\) : Promise\.resolve\(null\),\s*\]\);/);
+  assert.match(src, /href=\{cheminLocalise\(hrefBoutique\(\{ id: product\.creatorId, boutikSlug \}\), lang\)\}/);
+  assert.doesNotMatch(src, /href=\{`\/createur\/\$\{product\.creatorId\}`\}/);
+});
+
+/* ── U5 — /createur/<id> canonicalise vers /<lang>/boutik/<slug> ───────── */
+async function metaCreateur(lang: string, boutikSlug: string | null) {
+  const mod = loadRoute("app/createur/[id]/page.tsx", {
+    "@/lib/creators": { getCreator: async () => ({ displayName: "Atelier", boutikSlug }) },
+    "@/lib/i18n-server": { getLang: async () => lang },
+    "@/lib/langue-url": langueUrl,
+    "@/lib/boutique-href": { hrefBoutique: () => "" },
+    "@/components/boutique-vue": { BoutiqueVue: () => null },
+    "react/jsx-runtime": jsxRuntime,
+  });
+  return JSON.parse(JSON.stringify(await mod.generateMetadata({ params: Promise.resolve({ id: "u1" }) })));
+}
+test("U5 — /createur/<id> : canonique préfixée par la langue servie", async () => {
+  assert.equal((await metaCreateur("ht", "atelier")).alternates.canonical, "/ht/boutik/atelier");
+  const en = await metaCreateur("en", "atelier");
+  assert.equal(en.alternates.canonical, "/fr/boutik/atelier");
+  assert.deepEqual(en.robots, { index: false, follow: true });
+  assert.equal((await metaCreateur("fr", null)).alternates, undefined, "sans slug, pas de canonique inventée");
+});
+
+/* ── U6 — /decouvrir/<slug> redirige vers la canonique, comportement inchangé ── */
+async function redirectionDecouvrir(lang: string) {
+  const mod = loadRoute("app/decouvrir/[slug]/route.ts", {
+    "next/server": { NextResponse },
+    "@/lib/products": { getProductView: async () => ({ id: "p1" }), isSupabaseConfigured: () => false },
+    "@/lib/i18n-server": { getLang: async () => lang },
+    "@/lib/langue-url": langueUrl,
+  });
+  const req = Object.assign(new Request("https://zabelie.test/decouvrir/kasav"), { cookies: { get: () => undefined } });
+  return mod.GET(req, { params: Promise.resolve({ slug: "kasav" }) });
+}
+test("U6 — /decouvrir/<slug> : 302 vers /<lang>/produit/<slug>, noindex et no-store gardés", async () => {
+  const ht = await redirectionDecouvrir("ht");
+  assert.equal(ht.status, 302);
+  assert.equal(new URL(ht.headers.get("location")!).pathname, "/ht/produit/kasav");
+  assert.equal(ht.headers.get("x-robots-tag"), "noindex");
+  assert.equal(ht.headers.get("cache-control"), "private, no-store");
+  assert.equal(new URL((await redirectionDecouvrir("en")).headers.get("location")!).pathname, "/produit/kasav");
+});
+
+/* ── U7 — les autres liens prioritaires passent par la même aide ───────── */
+test("U7 — pied de page, accueil, ventes flash, guides, page indisponible : liens via cheminLocalise", () => {
+  const attendus: [string, RegExp][] = [
+    ["components/site-footer.tsx", /<Link href=\{cheminLocalise\("\/catalogue", lang\)\} className=\{LIEN\}>/],
+    ["components/site-footer.tsx", /<Link href=\{cheminLocalise\("\/catalogue\?univers=numerique", lang\)\} className=\{LIEN\}>/],
+    ["components/ventes-flash.tsx", /href=\{discovery \? `\/decouvrir\/\$\{p\.slug\}` : cheminLocalise\(`\/produit\/\$\{p\.slug\}`, lang\)\}/],
+    ["app/page.tsx", /<Link href=\{cheminLocalise\(href, cardLabels\.lang\)\} className="bouton bouton-texte/],
+    ["app/page.tsx", /href=\{cheminLocalise\(`\/catalogue\?cat=\$\{encodeURIComponent\(category\)\}`, lang\)\}/],
+    ["app/guides/[lang]/[slug]/page.tsx", /<Link href=\{cheminLocalise\(guide\.catalogue, lang\)\} className="bouton bouton-primaire/],
+    ["app/indisponible/page.tsx", /href=\{cheminLocalise\(hrefBoutique\(boutique\), lang\)\}/],
+  ];
+  for (const [fichier, motif] of attendus) assert.match(lire(fichier), motif, fichier);
+});

@@ -3,6 +3,7 @@ import type { ProductView } from "@/lib/products";
 import { pickByKind } from "@/lib/product-kind";
 import { coverUrlAt, COVER_WIDTHS } from "@/lib/product-image";
 import { estSingulier, type Lang } from "@/lib/i18n";
+import { cheminLocalise } from "@/lib/langue-url";
 import { titreCarte } from "@/lib/home-sections";
 import { CardImage } from "@/components/card-image";
 import { Prix } from "@/components/prix";
@@ -80,7 +81,7 @@ export function ProductCard({
 
   return (
     <Link
-      href={discovery ? `/decouvrir/${product.slug}` : `/produit/${product.slug}`}
+      href={discovery ? `/decouvrir/${product.slug}` : cheminLocalise(`/produit/${product.slug}`, labels.lang)}
       prefetch={discovery ? false : undefined}
       className={boutique
         ? "group grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-4 rounded-card border border-line bg-surface p-4 transition hover:border-accent active:scale-[0.99] sm:grid-cols-[8rem_minmax(0,1fr)]"

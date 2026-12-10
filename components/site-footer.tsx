@@ -1,4 +1,5 @@
 import { guideHref } from "@/lib/buying-guides";
+import { cheminLocalise } from "@/lib/langue-url";
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand-logo";
 import { FooterSection } from "@/components/footer-section";
@@ -68,12 +69,12 @@ export async function SiteFooter() {
 
           <FooterSection titre={t(lang, "footer.explore")}>
             <ul className="flex flex-col md:gap-1">
-              <li><Link href="/catalogue" className={LIEN}>{t(lang, "nav.catalog")}</Link></li>
-              <li><Link href="/categories" className={LIEN}>{t(lang, "directory.title")}</Link></li>
-              <li><Link href="/catalogue?univers=objets" className={LIEN}>{t(lang, "universe.physical")}</Link></li>
-              <li><Link href="/catalogue?univers=numerique" className={LIEN}>{t(lang, "universe.digital")}</Link></li>
-              <li><Link href="/catalogue?univers=services" className={LIEN}>{t(lang, "universe.services")}</Link></li>
-              <li><Link href="/recharges" className={LIEN}>{t(lang, "recharges.title")}</Link></li>
+              <li><Link href={cheminLocalise("/catalogue", lang)} className={LIEN}>{t(lang, "nav.catalog")}</Link></li>
+              <li><Link href={cheminLocalise("/categories", lang)} className={LIEN}>{t(lang, "directory.title")}</Link></li>
+              <li><Link href={cheminLocalise("/catalogue?univers=objets", lang)} className={LIEN}>{t(lang, "universe.physical")}</Link></li>
+              <li><Link href={cheminLocalise("/catalogue?univers=numerique", lang)} className={LIEN}>{t(lang, "universe.digital")}</Link></li>
+              <li><Link href={cheminLocalise("/catalogue?univers=services", lang)} className={LIEN}>{t(lang, "universe.services")}</Link></li>
+              <li><Link href={cheminLocalise("/recharges", lang)} className={LIEN}>{t(lang, "recharges.title")}</Link></li>
             </ul>
           </FooterSection>
 

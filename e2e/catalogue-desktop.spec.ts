@@ -6,8 +6,8 @@ test("desktop filters apply to all results, sort by real price and preserve the 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/catalogue?univers=numerique&min=0&max=2000&tri=prix-croissant", { waitUntil: "networkidle" });
   const expected = PRODUCTS.filter((p) => p.kind === KIND_FILE && p.priceHTG <= 2000).sort((a, b) => a.priceHTG - b.priceHTG || a.slug.localeCompare(b.slug));
-  const hrefs = await page.locator('main a[href^="/produit/"]').evaluateAll((links) => links.map((a) => a.getAttribute("href")));
-  expect(hrefs).toEqual(expected.map((p) => `/produit/${p.slug}`));
+  const hrefs = await page.locator('main a[href*="/produit/"]').evaluateAll((links) => links.map((a) => a.getAttribute("href")));
+  expect(hrefs).toEqual(expected.map((p) => `/fr/produit/${p.slug}`)); // canonique de la langue servie (lot SEO 2026-12-09)
   await expect(page.locator('input[name="q"]:visible')).toHaveCount(1);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   await expect(page.locator('header:visible a[href="/panier"]')).toBeVisible();
@@ -23,12 +23,12 @@ test("desktop filters apply to all results, sort by real price and preserve the 
 test("an invalid price interval is explained without pretending the department is empty", async ({ page }) => {
   await page.goto("/catalogue?univers=numerique&min=1000&max=10");
   await expect(page.locator("main").getByRole("alert")).toContainText("prix minimum");
-  await expect(page.locator('main a[href^="/produit/"]')).toHaveCount(0);
+  await expect(page.locator('main a[href*="/produit/"]')).toHaveCount(0);
   await expect(page.locator("main")).not.toContainText("les premiers vendeurs");
 });
 test("a digital URL ignores handover zones and page two keeps its canonical", async ({ page }) => {
   await page.goto("/catalogue?univers=numerique&zd=inconnue");
-  await expect(page.locator('main a[href^="/produit/"]').first()).toBeVisible();
+  await expect(page.locator('main a[href*="/produit/"]').first()).toBeVisible();
   await expect(page.locator('select[name="zd"]')).toHaveCount(0);
   await page.goto("/catalogue?univers=numerique&page=2");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /univers=numerique&page=2$/);

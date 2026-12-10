@@ -8,6 +8,7 @@ import { t, isLang, LANGS } from "@/lib/i18n";
 import { NOMS_LANGUES } from "@/lib/noms-langues";
 import { partage } from "@/lib/meta-page";
 import { siteUrl } from "@/lib/site-url";
+import { cheminLocalise } from "@/lib/langue-url";
 export const dynamic = "force-dynamic";
 async function resolve(params: Promise<{ lang: string; slug: string }>) {
   const { lang, slug } = await params;
@@ -37,7 +38,7 @@ export default async function BuyingGuidePage({ params }: { params: Promise<{ la
       </article>
       <aside className="rounded-xl border border-line bg-surface p-5 lg:sticky lg:top-28">
         <h2 className="titre-bloc">{t(lang, "guides.related")}</h2>
-        <Link href={guide.catalogue} className="bouton bouton-primaire bouton-compact mt-4 w-full">{t(lang, "nav.catalog")}</Link>
+        <Link href={cheminLocalise(guide.catalogue, lang)} className="bouton bouton-primaire bouton-compact mt-4 w-full">{t(lang, "nav.catalog")}</Link>
         <Link href="/mes-achats" className="mt-3 flex min-h-11 items-center text-sm underline">{t(lang, "purchases.title")}</Link>
         <Link href="/aide" className="flex min-h-11 items-center text-sm underline">{t(lang, "nav.help")}</Link>
         <nav aria-label={t(lang, "guides.languages")} className="mt-4 flex flex-wrap gap-3 border-t border-line pt-4">{LANGS.map((l) => <Link key={l} href={guideHref(l, guide.slug)} hrefLang={l} lang={l} aria-current={l === lang ? "page" : undefined} className="inline-flex min-h-11 items-center text-sm underline">{NOMS_LANGUES[l]}</Link>)}</nav>

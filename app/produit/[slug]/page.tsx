@@ -53,7 +53,9 @@ import { ShareButtons } from "@/components/share-buttons";
 import { MessageForm } from "@/components/message-form";
 import { coverUrlAt, COVER_WIDTHS } from "@/lib/product-image";
 import { getLang } from "@/lib/i18n-server";
-import { metaLangue } from "@/lib/langue-url";
+import { cheminLocalise, metaLangue } from "@/lib/langue-url";
+import { getBoutikSlug } from "@/lib/creators";
+import { hrefBoutique } from "@/lib/boutique-href";
 import { t, tn, type Lang } from "@/lib/i18n";
 import {
   kindLabelKey,
@@ -239,7 +241,7 @@ export default async function ProductPage({
 
   const digitalRelease = isDownloadable(product.kind) ? await getPublicDigitalRelease(product.id) : null;
   const digital = isDownloadable(product.kind) ? (await getDigitalDetails([product.id]))?.get(product.id) : undefined;
-  const [reviews, physical, medias, compareHtg, flash] = await Promise.all([
+  const [reviews, physical, medias, compareHtg, flash, boutikSlug] = await Promise.all([
     product.creatorId ? getProductReviews(product.id) : Promise.resolve([]),
     getPhysicalView(product.id),
     // Galerie V-1A — [] en démo, [] tant que 0073 n'est pas appliquée.
@@ -254,6 +256,10 @@ export default async function ProductPage({
     isSupabaseConfigured()
       ? createClient().then((c) => offreFlashActive(c, product.id))
       : Promise.resolve(null),
+    /* Lien vendeur vers l'adresse CANONIQUE de sa boutique (`/fr/boutik/<slug>`),
+     * pas `/createur/<id>` que la page canonicalise ailleurs. Panne → `null`,
+     * et le lien retombe sur `/createur/<id>`, qui reste valide. */
+    product.creatorId ? getBoutikSlug(product.creatorId).catch(() => null) : Promise.resolve(null),
   ]);
   /* Barre « déjà pris » des ventes flash : même comptage que le
    * checkout (`flashEpuisee`). Seulement si l'offre a un plafond ; `null` si
@@ -351,7 +357,7 @@ export default async function ProductPage({
   const jsonLd = jsonLdProduit(product, {
     prixHtg: flash ? flash.prixFlashHtg : product.priceHTG,
     disponible: physical ? physical.variants.some((v) => v.available > 0) : null,
-  });
+  }, lang);
 
   const libellesPanier = {
     add: t(lang, "cart.add"),
@@ -402,7 +408,7 @@ export default async function ProductPage({
         {/* Infos + achat */}
         <div className="flex flex-col">
           <Link
-            href="/catalogue"
+            href={cheminLocalise("/catalogue", lang)}
             className="inline-flex min-h-11 items-center text-sm text-mist hover:text-cloud"
           >
             {t(lang, "product.back")}
@@ -525,7 +531,7 @@ export default async function ProductPage({
           <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-mist">
             {product.creatorId ? (
               <Link
-                href={`/createur/${product.creatorId}`}
+                href={cheminLocalise(hrefBoutique({ id: product.creatorId, boutikSlug }), lang)}
                 className="-my-3 inline-flex min-h-11 items-center hover:text-cloud"
               >
                 {t(lang, "product.by")} {product.creator}

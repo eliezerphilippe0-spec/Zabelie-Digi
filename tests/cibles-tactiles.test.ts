@@ -141,9 +141,9 @@ test("audit Phase 0 du chantier design — les cibles relevées sous 44 px décl
    * 33 × 44 de large. La hauteur vient d'une classe, la marge négative la rend
    * à la mise en page : rien ne bouge, la zone de toucher grandit. */
   const cas: Array<[string, RegExp]> = [
-    ["app/page.tsx", /<Link href=\{href\} className="([^"]*)">\s*\{more\}/],
+    ["app/page.tsx", /<Link href=\{cheminLocalise\(href, cardLabels\.lang\)\} className="([^"]*)">\s*\{more\}/],
     ["app/panier/page.tsx", /href=\{`\/produit\/\$\{l\.product!\.slug\}`\}\s*className="([^"]*)"\s*>\s*\{l\.product!\.title\}/],
-    ["app/produit/[slug]/page.tsx", /href=\{`\/createur\/\$\{product\.creatorId\}`\}\s*className="([^"]*)"/],
+    ["app/produit/[slug]/page.tsx", /href=\{cheminLocalise\(hrefBoutique\(\{ id: product\.creatorId, boutikSlug \}\), lang\)\}\s*className="([^"]*)"/],
     ["app/tableau-de-bord/boutique/page.tsx", /<Link href=\{hrefBoutique\(\{ id: user\.id, boutikSlug \}\)\} className="([^"]*)">\s*\{siteUrl\(\)\}/],
   ];
   for (const [fichier, motif] of cas) {
