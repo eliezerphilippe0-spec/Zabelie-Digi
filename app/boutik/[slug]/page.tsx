@@ -4,6 +4,8 @@ import { getLang } from "@/lib/i18n-server";
 import { metaLangue } from "@/lib/langue-url";
 import { descriptionCourte, partage } from "@/lib/meta-page";
 import { t } from "@/lib/i18n";
+import { headers } from "next/headers";
+import { jsonLdFilAriane, jsonLdTexte } from "@/lib/jsonld-fil-ariane";
 import { BoutiqueVue } from "@/components/boutique-vue";
 import { slugValide } from "@/lib/boutik-slug";
 
@@ -61,7 +63,15 @@ export default async function BoutikPage({
   const [creator, lang] = await Promise.all([getCreatorBySlug(slug), getLang()]);
   if (!creator) notFound();
 
+  /* Fil d'Ariane balisé : Accueil > boutique. */
+  const filAriane = jsonLdFilAriane([
+    { nom: t(lang, "nav.home"), chemin: "/" },
+    { nom: creator.displayName, chemin: `/boutik/${slug}` },
+  ], lang);
   return (
-    <BoutiqueVue creator={creator} lang={lang} partageHref={`/boutik/${slug}`} />
+    <>
+      <script nonce={(await headers()).get("x-zabelie-nonce") ?? undefined} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdTexte(filAriane) }} />
+      <BoutiqueVue creator={creator} lang={lang} partageHref={`/boutik/${slug}`} />
+    </>
   );
 }

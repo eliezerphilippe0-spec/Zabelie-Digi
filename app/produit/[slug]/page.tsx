@@ -66,6 +66,8 @@ import {
   pickByKind,
 } from "@/lib/product-kind";
 import { jsonLdProduit } from "@/lib/jsonld-produit";
+import { jsonLdFilAriane, jsonLdTexte } from "@/lib/jsonld-fil-ariane";
+import { catalogueCanonical } from "@/lib/catalogue-query";
 import { Prix } from "@/components/prix";
 import { Icone } from "@/components/icone";
 import { MessageErreur } from "@/components/message-erreur";
@@ -358,6 +360,12 @@ export default async function ProductPage({
     prixHtg: flash ? flash.prixFlashHtg : product.priceHTG,
     disponible: physical ? physical.variants.some((v) => v.available > 0) : null,
   }, lang);
+  /* Fil d'Ariane balisé : Accueil > rayon > produit (rayon omis s'il n'y en a pas). */
+  const filAriane = jsonLdFilAriane([
+    { nom: t(lang, "nav.home"), chemin: "/" },
+    ...(product.category ? [{ nom: product.category, chemin: catalogueCanonical({ cat: product.category }) }] : []),
+    { nom: product.title, chemin: `/produit/${product.slug}` },
+  ], lang);
 
   const libellesPanier = {
     add: t(lang, "cart.add"),
@@ -375,6 +383,7 @@ export default async function ProductPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
+      <script nonce={(await headers()).get("x-zabelie-nonce") ?? undefined} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdTexte(filAriane) }} />
       <SiteNav />
 
       <main id="main">

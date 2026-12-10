@@ -16,6 +16,9 @@ import { renvoiWww } from "../lib/domaines";
 import * as metaPage from "../lib/meta-page";
 import * as i18n from "../lib/i18n";
 import * as boutikSlug from "../lib/boutik-slug";
+import * as filAriane from "../lib/jsonld-fil-ariane";
+import { jsonLdFilAriane } from "../lib/jsonld-fil-ariane";
+import { catalogueCanonical } from "../lib/catalogue-query";
 
 /**
  * COHÉRENCE DES URLS — lot SEO du 2026-12-09 (zabelie.com mesuré le même jour).
@@ -213,4 +216,67 @@ test("B3 — /boutik/<slug> a son opengraph-image, qui partage le rendu de /crea
   assert.match(lire("app/boutik/[slug]/opengraph-image.tsx"), /return imageBoutique\(slugValide\(slug\) \? await getCreatorBySlug\(slug\)\.catch\(\(\) => null\) : null\);/);
   assert.match(lire("app/createur/[id]/opengraph-image.tsx"), /return imageBoutique\(await getCreator\(id\)\.catch\(\(\) => null\)\);/);
   assert.doesNotMatch(lire("app/createur/[id]/opengraph-image.tsx"), /new ImageResponse/, "une seule copie du rendu");
+});
+
+/* ── F — lot 6 : BreadcrumbList, une fonction partagée ─────────────────── */
+type Fil = { "@type": string; itemListElement: { "@type": string; position: number; name: string; item: string }[] };
+const chemins = (fil: Fil) => fil.itemListElement.map((e) => new URL(e.item).pathname + new URL(e.item).search);
+
+test("F1 — jsonLdFilAriane : positions, URLs absolues = canoniques de la langue servie", () => {
+  const etapes = [
+    { nom: "Akèy", chemin: "/" },
+    { nom: "Auto & Moto", chemin: catalogueCanonical({ cat: "Auto & Moto" }) },
+    { nom: "Kasav", chemin: "/produit/kasav" },
+  ];
+  const ht = jsonLdFilAriane(etapes, "ht") as Fil;
+  assert.equal(ht["@type"], "BreadcrumbList");
+  assert.deepEqual(ht.itemListElement.map((e) => e.position), [1, 2, 3]);
+  assert.deepEqual(ht.itemListElement.map((e) => e.name), ["Akèy", "Auto & Moto", "Kasav"]);
+  assert.deepEqual(chemins(ht), ["/ht", "/ht/catalogue?cat=Auto+%26+Moto", "/ht/produit/kasav"]);
+  for (const e of ht.itemListElement) assert.match(e.item, /^https?:\/\/[^/]+\//, "URL absolue");
+  // Servie en en/es : la canonique est le français, comme la balise de la page.
+  assert.deepEqual(chemins(jsonLdFilAriane(etapes, "en") as Fil), ["/fr", "/fr/catalogue?cat=Auto+%26+Moto", "/fr/produit/kasav"]);
+  // Un chemin déjà propre à une langue (guides) passe tel quel.
+  assert.deepEqual(chemins(jsonLdFilAriane([{ nom: "Gid", chemin: "/guides/ht/acheter-en-haiti" }], "ht") as Fil), ["/guides/ht/acheter-en-haiti"]);
+});
+
+test("F2 — la boutique rend son fil (exécutée) : Accueil > boutique", async () => {
+  const mod = loadRoute("app/boutik/[slug]/page.tsx", {
+    "@/lib/creators": { getCreatorBySlug: async () => ({ displayName: "Atelye Lakay", bio: null }) },
+    "@/lib/i18n-server": { getLang: async () => "ht" },
+    "@/lib/langue-url": langueUrl,
+    "@/lib/meta-page": metaPage,
+    "@/lib/i18n": i18n,
+    "@/lib/boutik-slug": boutikSlug,
+    "@/lib/jsonld-fil-ariane": filAriane,
+    "next/headers": { headers: async () => new Headers({ "x-zabelie-nonce": "n0nce" }) },
+    "next/navigation": { notFound: () => { throw new Error("404"); } },
+    "@/components/boutique-vue": { BoutiqueVue: () => null },
+    "react/jsx-runtime": jsxRuntime,
+  });
+  const html = renderToStaticMarkup(await mod.default({ params: Promise.resolve({ slug: "atelye-lakay" }) }) as unknown as React.ReactElement);
+  const script = /<script nonce="n0nce" type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html);
+  assert.ok(script, "script JSON-LD avec nonce absent");
+  const fil = JSON.parse(script[1]) as Fil;
+  assert.deepEqual(fil.itemListElement.map((e) => e.name), [i18n.t("ht", "nav.home"), "Atelye Lakay"]);
+  assert.deepEqual(chemins(fil), ["/ht", "/ht/boutik/atelye-lakay"]);
+});
+
+test("F3 — fiche produit, catalogue filtré, guides : le fil est construit par la fonction partagée, puis rendu", () => {
+  const rendu = /<script nonce=\{\(await headers\(\)\)\.get\("x-zabelie-nonce"\) \?\? undefined\} type="application\/ld\+json" dangerouslySetInnerHTML=\{\{ __html: jsonLdTexte\(filAriane\) \}\} \/>/;
+  const produit = lire("app/produit/[slug]/page.tsx");
+  assert.match(produit, /const filAriane = jsonLdFilAriane\(\[\s*\{ nom: t\(lang, "nav\.home"\), chemin: "\/" \},\s*\.\.\.\(product\.category \? \[\{ nom: product\.category, chemin: catalogueCanonical\(\{ cat: product\.category \}\) \}\] : \[\]\),\s*\{ nom: product\.title, chemin: `\/produit\/\$\{product\.slug\}` \},\s*\], lang\);/);
+  assert.match(produit, rendu);
+  const catalogue = lire("app/catalogue/page.tsx");
+  assert.match(catalogue, /const filAriane = selection \|\| rayonActif \? jsonLdFilAriane\(\[/);
+  assert.match(catalogue, /\.\.\.\(rayonActif \? \[\{ nom: rayonActif, chemin: catalogueCanonical\(\{ univers: universe \?\? undefined, cat: rayonActif \}\) \}\] : \[\]\),/);
+  assert.match(catalogue, /\{filAriane && <script nonce=\{\(await headers\(\)\)\.get\("x-zabelie-nonce"\) \?\? undefined\} type="application\/ld\+json" dangerouslySetInnerHTML=\{\{ __html: jsonLdTexte\(filAriane\) \}\} \/>\}/);
+  const guide = lire("app/guides/[lang]/[slug]/page.tsx");
+  assert.match(guide, /\{ nom: t\(lang, guide\.title\), chemin: guideMeta\(lang, guide\.slug\)\.alternates\.canonical \},/);
+  assert.match(guide, rendu);
+  assert.match(lire("app/guides/[lang]/page.tsx"), rendu);
+  // Une seule fonction : aucune page ne fabrique son BreadcrumbList à la main.
+  for (const f of ["app/produit/[slug]/page.tsx", "app/catalogue/page.tsx", "app/boutik/[slug]/page.tsx", "app/guides/[lang]/page.tsx", "app/guides/[lang]/[slug]/page.tsx"]) {
+    assert.doesNotMatch(lire(f), /"BreadcrumbList"/, `${f} fabrique son propre BreadcrumbList`);
+  }
 });

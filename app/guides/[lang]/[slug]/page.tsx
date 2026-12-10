@@ -9,6 +9,7 @@ import { NOMS_LANGUES } from "@/lib/noms-langues";
 import { partage } from "@/lib/meta-page";
 import { siteUrl } from "@/lib/site-url";
 import { cheminLocalise } from "@/lib/langue-url";
+import { jsonLdFilAriane, jsonLdTexte } from "@/lib/jsonld-fil-ariane";
 export const dynamic = "force-dynamic";
 async function resolve(params: Promise<{ lang: string; slug: string }>) {
   const { lang, slug } = await params;
@@ -26,9 +27,16 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
 export default async function BuyingGuidePage({ params }: { params: Promise<{ lang: string; slug: string }> }) {
   const { lang, guide } = await resolve(params);
   const url = `${siteUrl()}${guideHref(lang, guide.slug)}`;
+  /* Fil d'Ariane balisé : Accueil > Guides > guide, sur les canoniques des guides (guideMeta). */
+  const filAriane = jsonLdFilAriane([
+    { nom: t(lang, "nav.home"), chemin: "/" },
+    { nom: t(lang, "guides.title"), chemin: guideMeta(lang).alternates.canonical },
+    { nom: t(lang, guide.title), chemin: guideMeta(lang, guide.slug).alternates.canonical },
+  ], lang);
   const jsonLd = { "@context": "https://schema.org", "@type": "WebPage", name: t(lang, guide.title), description: t(lang, guide.intro), url, inLanguage: lang, isPartOf: { "@type": "WebSite", name: "Zabelie", url: siteUrl() } };
   return <div className="min-h-dvh bg-grain"><SiteNav /><main id="main" className="mx-auto max-w-6xl px-5 py-10">
     <script nonce={(await headers()).get("x-zabelie-nonce") ?? undefined} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+    <script nonce={(await headers()).get("x-zabelie-nonce") ?? undefined} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdTexte(filAriane) }} />
     <nav aria-label={t(lang, "nav.breadcrumb")} className="flex flex-wrap gap-2 text-sm text-mist"><Link href="/" className="-mx-1.5 inline-flex min-h-11 items-center -my-3 px-1.5 underline">{t(lang, "nav.home")}</Link><span aria-hidden="true">/</span><Link href={guideHref(lang)} className="-mx-1.5 inline-flex min-h-11 items-center -my-3 px-1.5 underline">{t(lang, "guides.title")}</Link></nav>
     <div className="mt-8 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_260px]">
       <article lang={lang} className="max-w-3xl">

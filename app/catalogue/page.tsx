@@ -19,6 +19,7 @@ import { headers } from "next/headers";
 import { getCategoryFacets, productIdsInCategory } from "@/lib/taxonomy";
 import { getLang } from "@/lib/i18n-server";
 import { metaLangue } from "@/lib/langue-url";
+import { jsonLdFilAriane, jsonLdTexte } from "@/lib/jsonld-fil-ariane";
 import { partage } from "@/lib/meta-page";
 import { getZonesActives, libelleZone, type Zone } from "@/lib/zones";
 import { isSupabaseConfigured } from "@/lib/products";
@@ -216,6 +217,15 @@ export default async function CataloguePage({
     lang,
   };
   const catHref = (c: string) => hrefFor({ cat: c, sous: null, page: 1 });
+  /* Fil d'Ariane balisé, seulement sur un catalogue FILTRÉ (univers ou rayon) :
+   * Accueil > Catalogue > univers > rayon, sur les canoniques (sans page ni tri). */
+  const rayonActif = activeCat !== "Tout" ? activeCat : null;
+  const filAriane = selection || rayonActif ? jsonLdFilAriane([
+    { nom: t(lang, "nav.home"), chemin: "/" },
+    { nom: t(lang, "catalog.title"), chemin: "/catalogue" },
+    ...(universe && selection ? [{ nom: t(lang, selection.title), chemin: catalogueCanonical({ univers: universe }) }] : []),
+    ...(rayonActif ? [{ nom: rayonActif, chemin: catalogueCanonical({ univers: universe ?? undefined, cat: rayonActif }) }] : []),
+  ], lang) : null;
   const sousHref = (slug: string | null) => hrefFor({ sous: slug, page: 1 });
 
   return (
@@ -223,6 +233,7 @@ export default async function CataloguePage({
       <SiteNav activeHref={universe ? universeHref(universe) : "/catalogue"} searchContext={{ query: q, filters: searchContext }} />
 
       <main id="main">
+      {filAriane && <script nonce={(await headers()).get("x-zabelie-nonce") ?? undefined} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdTexte(filAriane) }} />}
       <section className="mx-auto max-w-6xl px-5 pb-4 pt-4 sm:pb-10 sm:pt-8">
         <nav aria-label={t(lang, "nav.breadcrumb")} className="mb-3 flex flex-wrap items-center gap-2 text-sm text-mist sm:mb-5">
           <Link href="/" className="-mx-1.5 inline-flex min-h-11 items-center -my-3 px-1.5 underline underline-offset-4">{t(lang, "nav.home")}</Link>
