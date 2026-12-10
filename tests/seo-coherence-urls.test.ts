@@ -11,6 +11,8 @@ import { cheminLocalise } from "../lib/langue-url";
 import { ProductCard } from "../components/product-card";
 import { CategoryChips } from "../components/category-chips";
 import type { ProductView } from "../lib/products";
+import * as domaines from "../lib/domaines";
+import { renvoiWww } from "../lib/domaines";
 
 /**
  * COHÉRENCE DES URLS — lot SEO du 2026-12-09 (zabelie.com mesuré le même jour).
@@ -131,4 +133,40 @@ test("U7 — pied de page, accueil, ventes flash, guides, page indisponible : li
     ["app/indisponible/page.tsx", /href=\{cheminLocalise\(hrefBoutique\(boutique\), lang\)\}/],
   ];
   for (const [fichier, motif] of attendus) assert.match(lire(fichier), motif, fichier);
+});
+
+/* ── W — lot 4 : www.zabelie.com redirige en 308 vers zabelie.com ──────── */
+test("W1 — renvoiWww : seul l'hôte www.zabelie.com est renvoyé, chemin et requête gardés", () => {
+  assert.equal(renvoiWww("www.zabelie.com", "/fr/produit/kasav", "?ref=abc123")?.toString(), "https://zabelie.com/fr/produit/kasav?ref=abc123");
+  assert.equal(renvoiWww("www.zabelie.com", "/", "")?.toString(), "https://zabelie.com/");
+  // Pas de redirection ouverte : le chemin est posé, jamais résolu.
+  assert.equal(renvoiWww("www.zabelie.com", "//evil.example/x", "")?.host, "zabelie.com");
+  for (const hote of ["zabelie.com", "www.boutik.ht", "boutik.ht", "zabelie-git-x.vercel.app", "localhost", "127.0.0.1", "", "shop.zabelie.com"]) {
+    assert.equal(renvoiWww(hote, "/", ""), null, `${hote} ne doit pas être renvoyé`);
+  }
+});
+
+function proxyExecute(resolus: string[] = []) {
+  return loadRoute("proxy.ts", {
+    "next/server": { NextResponse },
+    "@/lib/domaines": { ...domaines, resoudreDomaine: async (hote: string) => { resolus.push(hote); return null; } },
+    "@/lib/content-security-policy": { contentSecurityPolicy: () => "default-src 'self'" },
+    "@/lib/supabase/config": { configPublique: () => { throw new Error("démo"); } },
+    "@/lib/site-url": { siteUrl: () => "https://zabelie.com" },
+  }, {}, { Buffer });
+}
+const requete = (url: string, host: string) => Object.assign(new Request(url, { headers: { host } }), { nextUrl: new URL(url), cookies: { get: () => undefined } });
+test("W2 — le proxy exécuté : www → 308 vers l'apex, avant tout le reste", async () => {
+  const resolus: string[] = [];
+  const r = await proxyExecute(resolus).proxy(requete("https://www.zabelie.com/ht/boutik/atelier?ref=abc123", "www.zabelie.com"));
+  assert.equal(r.status, 308);
+  assert.equal(r.headers.get("location"), "https://zabelie.com/ht/boutik/atelier?ref=abc123");
+  assert.equal(resolus.length, 0, "www.zabelie.com n'est jamais pris pour un domaine vendeur");
+});
+test("W3 — un domaine vendeur en www garde sa branche (résolution de boutique), sans 308", async () => {
+  const resolus: string[] = [];
+  const r = await proxyExecute(resolus).proxy(requete("https://www.boutik.ht/", "www.boutik.ht"));
+  assert.deepEqual(resolus, ["www.boutik.ht"], "la racine du domaine vendeur est résolue comme avant");
+  assert.notEqual(r.status, 308);
+  assert.equal(r.status, 404, "domaine inconnu (double) : vrai 404, comme avant");
 });

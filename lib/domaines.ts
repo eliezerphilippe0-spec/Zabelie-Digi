@@ -74,6 +74,23 @@ export function renvoiVersZabelie(chemin: string, recherche: string, site: strin
 }
 
 /**
+ * `www.zabelie.com` → `https://zabelie.com`, chemin et requête conservés ;
+ * `null` pour tout autre hôte (lot SEO du 2026-12-09).
+ *
+ * Mesuré le 2026-12-09 : `https://www.zabelie.com/` répondait 200, soit un
+ * double complet du site pour les moteurs. La cible est ÉCRITE ici, pas lue
+ * dans `siteUrl()` : une variable mal posée ne doit pas pouvoir transformer
+ * cette redirection en boucle ou en renvoi ailleurs. Seul l'hôte exact est
+ * visé — ni les domaines de vendeurs (`www.boutik.ht` passe par
+ * `resoudreDomaine`), ni `*.vercel.app`, ni le local. Le chemin est posé par
+ * `renvoiVersZabelie`, qui ferme déjà la redirection ouverte (`//evil`).
+ */
+export const HOTE_CANONIQUE = "https://zabelie.com";
+export function renvoiWww(hote: string, chemin: string, recherche: string): URL | null {
+  return hote === "www.zabelie.com" ? renvoiVersZabelie(chemin, recherche, HOTE_CANONIQUE) : null;
+}
+
+/**
  * Hôte → adresse de boutique, lu par le PROXY (0125). Un `fetch` nu vers la
  * RPC publique `zabelie_domaine_boutik` : le proxy n'importe aucun client
  * Supabase. Résoudre ici, et non dans une page, est ce qui permet un VRAI
