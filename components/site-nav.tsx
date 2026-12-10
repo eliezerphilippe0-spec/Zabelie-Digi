@@ -224,6 +224,7 @@ export async function SiteNav({ activeHref, searchContext, searchPending = false
         {/* LIGNE 2 — univers permanents puis rayons non vides, défilants ; se plie au
             défilement avec le logo (HeaderShell). */}
         <CategoryChips
+          lang={lang}
           rayons={rayons}
           activeHref={activeHref}
           links={[

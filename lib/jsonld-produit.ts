@@ -1,6 +1,8 @@
 import type { ProductView } from "./products";
 import { siteUrl } from "./site-url";
 import { isDownloadable, isService } from "./product-kind";
+import { metaLangue } from "./langue-url";
+import type { Lang } from "./i18n";
 
 /**
  * JSON-LD `Product` + `Offer` (+ `AggregateRating`) pour `/produit/[slug]`.
@@ -34,9 +36,15 @@ export type OffreProduit = {
   disponible: boolean | null;
 };
 
-export function jsonLdProduit(p: ProductView, offre: OffreProduit): Record<string, unknown> {
+/**
+ * `url` = la CANONIQUE de la page servie (`/fr/produit/x` ou `/ht/produit/x`,
+ * `/fr/…` pour une page servie en en/es), calculée par la même fonction que
+ * sa balise `canonical` : un balisage qui annonce une autre adresse que la
+ * canonique se contredit (lot SEO du 2026-12-09).
+ */
+export function jsonLdProduit(p: ProductView, offre: OffreProduit, lang: Lang): Record<string, unknown> {
   const base = siteUrl();
-  const url = `${base}/produit/${p.slug}`;
+  const url = `${base}${metaLangue(`/produit/${p.slug}`, lang).alternates.canonical}`;
 
   // Un fichier ne s'épuise pas ; une prestation se réserve. Seul le physique
   // porte un stock — et s'il est à zéro, le dire vaut mieux que le taire.

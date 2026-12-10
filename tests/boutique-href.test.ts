@@ -81,7 +81,9 @@ test("l'adresse lisible est la CANONIQUE dès qu'elle existe", () => {
   const CREATEUR = sansCommentaires(readFileSync("app/createur/[id]/page.tsx", "utf8"));
   assert.match(
     CREATEUR,
-    /alternates: creator\?\.boutikSlug\s*\n?\s*\? \{ canonical: `\/boutik\/\$\{creator\.boutikSlug\}` \}/
+    // Depuis le lot SEO du 2026-12-09 : canonique PRÉFIXÉE par la langue servie
+    // (`/fr/boutik/<slug>`), via metaLangue — exécuté dans tests/seo-coherence-urls.test.ts U5.
+    /\.\.\.\(creator\?\.boutikSlug \? metaLangue\(`\/boutik\/\$\{creator\.boutikSlug\}`, lang\) : \{\}\)/
   );
 });
 

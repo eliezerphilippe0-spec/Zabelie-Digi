@@ -22,7 +22,7 @@ for (const lang of ["ht", "fr"] as const) {
     await page.goto("/catalogue", { waitUntil: "networkidle" });
     await expect(page.locator("html")).toHaveAttribute("lang", lang);
 
-    const cartes = page.locator('main a[href^="/produit/"]');
+    const cartes = page.locator('main a[href*="/produit/"]');
     expect(await cartes.count(), "le catalogue de démonstration doit avoir des cartes à mesurer").toBeGreaterThan(1);
     const haut = await cartes.first().evaluate((e) => Math.round(e.getBoundingClientRect().top + scrollY));
     expect(haut).toBeLessThanOrEqual(SEUIL_PREMIERE_CARTE);

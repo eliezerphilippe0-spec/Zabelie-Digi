@@ -11,7 +11,7 @@ for (const [universe, kind, title] of [
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
     const main = page.locator("main");
     for (const product of PRODUCTS) {
-      const card = main.locator(`a[href="/produit/${product.slug}"]`);
+      const card = main.locator(`a[href="/fr/produit/${product.slug}"]`);
       if (product.kind === kind) await expect(card.first()).toBeVisible();
       else await expect(card).toHaveCount(0);
     }
@@ -27,7 +27,7 @@ test("la recherche GET conserve l'univers digital", async ({ browser, baseURL })
   await form.locator('input[name="q"]').fill("Lightroom");
   await Promise.all([page.waitForURL(/q=Lightroom/), form.locator('button[type="submit"]').click()]);
   expect(new URL(page.url()).searchParams.get("univers")).toBe("numerique");
-  await expect(page.locator('main a[href="/produit/pack-presets-lightroom-afro"]').first()).toBeVisible();
+  await expect(page.locator('main a[href="/fr/produit/pack-presets-lightroom-afro"]').first()).toBeVisible();
   await context.close();
 });
 
@@ -35,7 +35,7 @@ test("un rayon vide reste accessible et les recharges suspendues sont expliquée
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/catalogue?univers=objets");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Produits physiques");
-  await expect(page.locator('header a[href="/catalogue?univers=numerique"]').first()).toBeAttached();
+  await expect(page.locator('header a[href="/fr/catalogue?univers=numerique"]').first()).toBeAttached();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.goto("/rechaj");
   await expect(page).toHaveURL(/\/recharges$/);

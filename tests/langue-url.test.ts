@@ -77,7 +77,7 @@ test("LU5 — chaque page localisable déclare SA canonique par metaLangue (ou m
     ["app/categories/page.tsx", 'metaLangue("/categories", lang)'],
     ["app/catalogue/page.tsx", "metaLangue(catalogueCanonical(raw), lang)"],
     ["app/produit/[slug]/page.tsx", "metaLangue(`/produit/${product.slug}`, lang)"],
-    ["app/boutik/[slug]/page.tsx", "metaLangue(`/boutik/${slug}`, await getLang())"],
+    ["app/boutik/[slug]/page.tsx", "const langue = metaLangue(`/boutik/${slug}`, lang);"],
   ];
   for (const [fichier, appel] of pages) {
     // Une page qui annonce /ht/<base> sans que le proxy la serve publierait

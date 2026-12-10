@@ -19,6 +19,7 @@ import { getPublishedProducts, isSupabaseConfigured, type ProductView } from "@/
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getLang } from "@/lib/i18n-server";
 import { metaPage } from "@/lib/meta-page";
+import { cheminLocalise } from "@/lib/langue-url";
 import { t, tn, LANGS } from "@/lib/i18n";
 import { PROFILS_SOCIAUX } from "@/lib/brand";
 import { IDENTITE } from "@/lib/policy-privacy";
@@ -92,7 +93,7 @@ function HomeRow({
           {subtitle && <p className="mt-2 text-sm text-mist">{subtitle}</p>}
           {sell && <Link href="/vendre" className="inline-flex min-h-11 items-center text-sm font-semibold text-cloud underline underline-offset-4">{sell}</Link>}
         </div>
-        <Link href={href} className="bouton bouton-texte bouton-compact -my-3 shrink-0">
+        <Link href={cheminLocalise(href, cardLabels.lang)} className="bouton bouton-texte bouton-compact -my-3 shrink-0">
           {more}
         </Link>
       </div>
@@ -324,7 +325,7 @@ export default async function HomePage() {
           <nav className="home-discovery-nav mx-auto max-w-6xl px-5" aria-label={t(lang, "home.explore")}>
             <span className="home-eyebrow">{t(lang, "home.explore")}</span>
             <div className="home-category-links">
-              {categories.map((category) => <Link key={category} href={`/catalogue?cat=${encodeURIComponent(category)}`}>{category}<span aria-hidden="true">↗</span></Link>)}
+              {categories.map((category) => <Link key={category} href={cheminLocalise(`/catalogue?cat=${encodeURIComponent(category)}`, lang)}>{category}<span aria-hidden="true">↗</span></Link>)}
             </div>
           </nav>
         )}

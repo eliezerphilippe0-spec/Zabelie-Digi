@@ -7,6 +7,7 @@ import { isSupabaseConfigured } from "@/lib/products";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCreator, type CreatorProfile } from "@/lib/creators";
 import { hrefBoutique } from "@/lib/boutique-href";
+import { cheminLocalise } from "@/lib/langue-url";
 import { motsDeRecherche } from "@/lib/existence-publique";
 
 export const dynamic = "force-dynamic";
@@ -91,7 +92,7 @@ export default async function Indisponible({
               </div>
             )}
             <Link
-              href={hrefBoutique(boutique)}
+              href={cheminLocalise(hrefBoutique(boutique), lang)}
               className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold underline"
             >
               {t(lang, "gone.shop.cta")}

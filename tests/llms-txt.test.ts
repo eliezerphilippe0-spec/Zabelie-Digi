@@ -50,3 +50,9 @@ test("L4 — la route sert le fichier en texte brut", () => {
   assert.match(src, /llmsTxt\(siteUrl\(\)\)/);
   assert.match(src, /"Content-Type": "text\/plain; charset=utf-8"/);
 });
+
+test("L5 — aucune page en/es annoncée : elles sont servies en noindex (lot 2)", () => {
+  const enEs = liens.filter((l) => /^\/(en|es)(\/|$)|^\/guides\/(en|es)(\/|$)/.test(l));
+  assert.deepEqual(enEs, [], `liens en/es : ${enEs.join(", ")}`);
+  assert.ok(liens.includes("/guides/ht/acheter-en-haiti") && liens.includes("/fr/aide"), "les versions ht/fr restent annoncées");
+});

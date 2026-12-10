@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { configService } from "@/lib/supabase/config";
 import { readSellerPricing } from "@/lib/seller-pricing-server";
 import { recordDiscovery, SALE_SOURCE_COOKIE } from "@/lib/sale-attribution";
+import { cheminLocalise } from "@/lib/langue-url";
+import { getLang } from "@/lib/i18n-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +14,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   const { slug } = await params;
   const product = await getProductView(slug);
   if (!product) return new NextResponse(null, { status: 404 });
-  const response = NextResponse.redirect(new URL("/produit/" + encodeURIComponent(slug), req.url), 302);
+  // Vers l'adresse CANONIQUE de la langue servie (`/fr/produit/x`) : une étape de
+  // redirection en moins, attribution inchangée (même réponse, même cookie).
+  const response = NextResponse.redirect(new URL(cheminLocalise("/produit/" + encodeURIComponent(slug), await getLang()), req.url), 302);
   response.headers.set("Cache-Control", "private, no-store");
   response.headers.set("X-Robots-Tag", "noindex");
   // Prefetching must never count as an acquisition.

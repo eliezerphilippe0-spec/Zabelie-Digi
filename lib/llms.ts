@@ -1,6 +1,7 @@
 import { BUYING_GUIDES, guideHref } from "@/lib/buying-guides";
 import { EDITORIAL_PATHS } from "@/lib/editorial-routing";
-import { LANGS, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
+import { LANGS_INDEXEES } from "@/lib/langue-url";
 
 /**
  * `/llms.txt` — le résumé du site pour les assistants IA (GEO), au format
@@ -55,9 +56,12 @@ function sectionLangue(lang: "ht" | "fr", base: string): string[] {
 }
 
 export function llmsTxt(base: string): string {
-  const guides = BUYING_GUIDES.map((g) => `- [${t("en", g.title)}](${base}${guideHref("en", g.slug)}): ${t("en", g.intro)}`);
+  /* Seules les versions `ht` et `fr` sont indexées (lib/langue-url.ts) : les
+   * guides et pages éditoriales en/es sont servis en `noindex`, ce fichier ne
+   * les annonce donc plus. Titre et résumé restent en anglais, langue du fichier. */
+  const guides = BUYING_GUIDES.map((g) => `- ${t("en", g.title)}: ${LANGS_INDEXEES.map((l) => `[${l}](${base}${guideHref(l, g.slug)})`).join(" · ")}. ${t("en", g.intro)}`);
   const NOMS: Record<(typeof EDITORIAL_PATHS)[number], string> = { "/aide": "Help", "/a-propos": "About Zabelie", "/recharges": "Top-ups and payments" };
-  const editorial = EDITORIAL_PATHS.map((p) => `- ${NOMS[p]}: ${LANGS.map((l) => `[${l}](${base}/${l}${p})`).join(" · ")}`);
+  const editorial = EDITORIAL_PATHS.map((p) => `- ${NOMS[p]}: ${LANGS_INDEXEES.map((l) => `[${l}](${base}/${l}${p})`).join(" · ")}`);
   return [
     "# Zabelie",
     "",
@@ -74,7 +78,7 @@ export function llmsTxt(base: string): string {
     "## Buying guides",
     "",
     ...guides,
-    `- All guides: ${LANGS.map((l) => `[${l}](${base}${guideHref(l)})`).join(" · ")}`,
+    `- All guides: ${LANGS_INDEXEES.map((l) => `[${l}](${base}${guideHref(l)})`).join(" · ")}`,
     "",
     "## Help and information",
     "",

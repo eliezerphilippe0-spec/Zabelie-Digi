@@ -38,13 +38,13 @@ const base = (sur: Partial<ProductView> = {}): ProductView => ({
 });
 
 test("J1 — zéro avis → aucun AggregateRating (une note inventée serait une pénalité)", () => {
-  const ld = jsonLdProduit(base(), { prixHtg: 300, disponible: null });
+  const ld = jsonLdProduit(base(), { prixHtg: 300, disponible: null }, "fr");
   assert.equal(ld["@type"], "Product");
   assert.ok(!("aggregateRating" in ld), "aggregateRating ne doit pas exister à 0 avis");
 });
 
 test("J2 — un avis payé → AggregateRating, bornes 1..5, compte exact", () => {
-  const ld = jsonLdProduit(base({ ratingAvg: 4.5, ratingCount: 2 }), { prixHtg: 300, disponible: null }) as {
+  const ld = jsonLdProduit(base({ ratingAvg: 4.5, ratingCount: 2 }), { prixHtg: 300, disponible: null }, "fr") as {
     aggregateRating: Record<string, string>;
   };
   assert.deepEqual(ld.aggregateRating, {
@@ -57,7 +57,7 @@ test("J2 — un avis payé → AggregateRating, bornes 1..5, compte exact", () =
 });
 
 test("J3 — le prix est celui affiché (flash compris), en HTG, en chaîne", () => {
-  const ld = jsonLdProduit(base({ priceHTG: 1000 }), { prixHtg: 750, disponible: null }) as {
+  const ld = jsonLdProduit(base({ priceHTG: 1000 }), { prixHtg: 750, disponible: null }, "fr") as {
     url: string;
     offers: Record<string, string>;
   };
@@ -68,7 +68,7 @@ test("J3 — le prix est celui affiché (flash compris), en HTG, en chaîne", ()
 
 test("J4 — disponibilité : fichier et prestation en stock par nature ; physique suit son stock", () => {
   const dispo = (p: ProductView, d: boolean | null) =>
-    (jsonLdProduit(p, { prixHtg: 100, disponible: d }) as { offers: { availability: string } }).offers.availability;
+    (jsonLdProduit(p, { prixHtg: 100, disponible: d }, "fr") as { offers: { availability: string } }).offers.availability;
   // ⚠️ Le type téléchargeable s'appelle `fichier` dans l'union (pas `file`) :
   // la première version du test écrivait "file", tsc l'a refusé, et J4 était
   // rouge sur le vrai code — donc les mutations de ce fichier ne prouvaient
@@ -81,9 +81,9 @@ test("J4 — disponibilité : fichier et prestation en stock par nature ; physiq
 });
 
 test("J5 — image et catégorie seulement si elles existent (pas de champ vide)", () => {
-  const sans = jsonLdProduit(base({ coverUrl: null, category: "" }), { prixHtg: 1, disponible: null });
+  const sans = jsonLdProduit(base({ coverUrl: null, category: "" }), { prixHtg: 1, disponible: null }, "fr");
   assert.ok(!("image" in sans) && !("category" in sans));
-  const avec = jsonLdProduit(base({ coverUrl: "https://x/y.jpg" }), { prixHtg: 1, disponible: null });
+  const avec = jsonLdProduit(base({ coverUrl: "https://x/y.jpg" }), { prixHtg: 1, disponible: null }, "fr");
   assert.equal(avec.image, "https://x/y.jpg");
 });
 
@@ -92,7 +92,7 @@ test("J6 — /produit/[slug] calcule le JSON-LD depuis flash et physical, et le 
   const page = readFileSync(join(import.meta.dirname, "..", "app/produit/[slug]/page.tsx"), "utf8");
   assert.match(
     page,
-    /const jsonLd = jsonLdProduit\(product, \{\s*prixHtg: flash \? flash\.prixFlashHtg : product\.priceHTG,\s*disponible: physical \? physical\.variants\.some\(\(v\) => v\.available > 0\) : null,\s*\}\);/,
+    /const jsonLd = jsonLdProduit\(product, \{\s*prixHtg: flash \? flash\.prixFlashHtg : product\.priceHTG,\s*disponible: physical \? physical\.variants\.some\(\(v\) => v\.available > 0\) : null,\s*\}, lang\);/,
     "le prix et le stock du balisage doivent être ceux de la page — flash et variantes"
   );
   assert.match(
@@ -100,4 +100,13 @@ test("J6 — /produit/[slug] calcule le JSON-LD depuis flash et physical, et le 
     /<script\s+nonce=\{\(await headers\(\)\)\.get\("x-zabelie-nonce"\) \?\? undefined\}\s+type="application\/ld\+json"\s+dangerouslySetInnerHTML=\{\{ __html: JSON\.stringify\(jsonLd\)\.replace\(\/<\/g, "\\\\u003c"\) \}\}/,
     "le balisage doit être RENDU, pas seulement calculé"
   );
+});
+
+/* ── J7 — lot SEO du 2026-12-09 : `url` = la canonique de la langue servie ── */
+test("J7 — Product.url est l'adresse préfixée par la langue servie (en/es → /fr/)", () => {
+  const url = (lang: "fr" | "ht" | "en" | "es") => (jsonLdProduit(base(), { prixHtg: 1, disponible: null }, lang) as { url: string; offers: { url: string } });
+  assert.match(url("ht").url, /^https?:\/\/[^/]+\/ht\/produit\/cours-francisation$/);
+  assert.match(url("fr").url, /^https?:\/\/[^/]+\/fr\/produit\/cours-francisation$/);
+  for (const l of ["en", "es"] as const) assert.match(url(l).url, /\/fr\/produit\/cours-francisation$/, "en/es : la canonique est le français");
+  assert.equal(url("ht").offers.url, url("ht").url);
 });

@@ -29,7 +29,7 @@ test("launch status leads to payment availability and paused top-ups are announc
   const notice = page.locator('[data-marketplace-status]');
   await expect(notice).toContainText("Ouverture progressive");
   await expect(notice).toContainText("MonCash indisponible");
-  await expect(page.locator('header a[href="/recharges"]')).toContainText("Indisponible");
+  await expect(page.locator('header a[href="/fr/recharges"]')).toContainText("Indisponible");
   await expect(page.locator('main')).not.toContainText("Argent protégé");
   await notice.getByRole('link').click();
   await expect(page).toHaveURL(/\/recharges#paiements$/);

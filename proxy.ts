@@ -6,7 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 import { contentSecurityPolicy } from "@/lib/content-security-policy";
 import { configPublique } from "@/lib/supabase/config";
-import { cheminSurDomaine, estHoteZabelie, hoteDe, renvoiVersZabelie, resoudreDomaine } from "@/lib/domaines";
+import { cheminSurDomaine, estHoteZabelie, hoteDe, renvoiVersZabelie, renvoiWww, resoudreDomaine } from "@/lib/domaines";
 import { siteUrl } from "@/lib/site-url";
 import { guideIntrouvable, ressourceDuChemin, ressourceExiste } from "@/lib/existence-publique";
 import { pageDesactivee } from "@/lib/pages-desactivees";
@@ -15,6 +15,11 @@ import { pageDesactivee } from "@/lib/pages-desactivees";
 // Supabase à chaque requête. Comportement inchangé — simple renommage du point
 // d'entrée (le helper updateSession reste dans lib/supabase/middleware.ts).
 export async function proxy(request: NextRequest) {
+  /* `www.zabelie.com` → `zabelie.com`, en 308 permanente, AVANT tout le reste :
+     aucune session rafraîchie, aucun rendu, sur un hôte qui ne doit plus rien
+     servir (lot SEO du 2026-12-09). Tout autre hôte poursuit inchangé. */
+  const versApex = renvoiWww(hoteDe(request.headers.get("host")), request.nextUrl.pathname, request.nextUrl.search);
+  if (versApex) return NextResponse.redirect(versApex, 308);
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   let backendUrl: string | undefined;
   let config: { url: string; key: string } | null = null;

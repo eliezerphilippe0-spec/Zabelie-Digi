@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cheminLocalise } from "@/lib/langue-url";
 import { CardImage } from "@/components/card-image";
 import { FlashCountdown } from "@/components/flash-countdown";
 import { formatHTG } from "@/lib/sample-data";
@@ -89,7 +90,7 @@ export function VentesFlash({
           return (
             <li key={o.id} className="flash-carte">
               <Link
-                href={discovery ? `/decouvrir/${p.slug}` : `/produit/${p.slug}`}
+                href={discovery ? `/decouvrir/${p.slug}` : cheminLocalise(`/produit/${p.slug}`, lang)}
                 prefetch={discovery ? false : undefined}
                 className="flash-lien flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface"
               >
