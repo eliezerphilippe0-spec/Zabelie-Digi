@@ -36,6 +36,19 @@ export function partage(
   };
 }
 
+/**
+ * Texte libre (bio d'un vendeur…) → description de page : espaces et retours
+ * à la ligne repliés, coupé à `max` caractères sur une frontière d'espace,
+ * avec « … ». `""` pour un texte vide — l'appelant choisit alors son repli.
+ */
+export function descriptionCourte(texte: string | null | undefined, max = 155): string {
+  const net = (texte ?? "").replace(/\s+/g, " ").trim();
+  if (net.length <= max) return net;
+  const coupe = net.slice(0, max - 1);
+  const espace = coupe.lastIndexOf(" ");
+  return `${(espace > max * 0.6 ? coupe.slice(0, espace) : coupe).replace(/[\s,;:.\-–—]+$/, "")}…`;
+}
+
 /** Clés de titre et de description, une paire par page à adresse par langue. */
 export const META_PAGES = {
   accueil: ["meta.accueil.title", "meta.accueil.description"],

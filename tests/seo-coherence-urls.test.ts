@@ -13,6 +13,9 @@ import { CategoryChips } from "../components/category-chips";
 import type { ProductView } from "../lib/products";
 import * as domaines from "../lib/domaines";
 import { renvoiWww } from "../lib/domaines";
+import * as metaPage from "../lib/meta-page";
+import * as i18n from "../lib/i18n";
+import * as boutikSlug from "../lib/boutik-slug";
 
 /**
  * COHÉRENCE DES URLS — lot SEO du 2026-12-09 (zabelie.com mesuré le même jour).
@@ -169,4 +172,45 @@ test("W3 — un domaine vendeur en www garde sa branche (résolution de boutique
   assert.deepEqual(resolus, ["www.boutik.ht"], "la racine du domaine vendeur est résolue comme avant");
   assert.notEqual(r.status, 308);
   assert.equal(r.status, 404, "domaine inconnu (double) : vrai 404, comme avant");
+});
+
+/* ── B — lot 5 : la page boutique a SA description et SON aperçu ───────── */
+async function metaBoutik(lang: string, bio: string | null) {
+  const mod = loadRoute("app/boutik/[slug]/page.tsx", {
+    "@/lib/creators": { getCreatorBySlug: async () => ({ displayName: "Atelye Lakay", bio }) },
+    "@/lib/i18n-server": { getLang: async () => lang },
+    "@/lib/langue-url": langueUrl,
+    "@/lib/meta-page": metaPage,
+    "@/lib/i18n": i18n,
+    "@/lib/boutik-slug": boutikSlug,
+    "@/components/boutique-vue": { BoutiqueVue: () => null },
+    "react/jsx-runtime": jsxRuntime,
+  });
+  return JSON.parse(JSON.stringify(await mod.generateMetadata({ params: Promise.resolve({ slug: "atelye-lakay" }) })));
+}
+test("B1 — description tirée de la bio, nettoyée et bornée à 155 caractères", async () => {
+  const bio = "Bijoux   faits main à Jacmel.\n\nPerles, calebasse et métal recyclé. ".repeat(6);
+  const m = await metaBoutik("ht", bio);
+  assert.ok(m.description.length <= 155, `${m.description.length} caractères`);
+  assert.match(m.description, /^Bijoux faits main à Jacmel\. Perles/);
+  assert.match(m.description, /…$/);
+  assert.doesNotMatch(m.description, /\s{2}|\n/);
+  assert.equal(m.openGraph.description, m.description);
+  assert.equal(m.openGraph.url, "/ht/boutik/atelye-lakay", "l'aperçu pointe la canonique");
+  assert.equal(m.openGraph.locale, "ht_HT");
+  assert.equal(m.twitter.card, "summary_large_image");
+  assert.equal(m.openGraph.images, undefined, "l'image du dossier (vitrine du vendeur) ne doit pas être masquée par l'image générique");
+});
+test("B2 — sans bio : phrase localisée qui nomme le vendeur, jamais la description générique du site", async () => {
+  const fr = (await metaBoutik("fr", "   ")).description;
+  const ht = (await metaBoutik("ht", null)).description;
+  for (const d of [fr, ht]) assert.match(d, /Atelye Lakay/);
+  assert.notEqual(fr, ht, "le kreyòl est traduit, pas recopié");
+  assert.equal(fr, i18n.t("fr", "meta.boutik.description", { name: "Atelye Lakay" }));
+  assert.equal(ht, i18n.t("ht", "meta.boutik.description", { name: "Atelye Lakay" }));
+});
+test("B3 — /boutik/<slug> a son opengraph-image, qui partage le rendu de /createur/<id>", () => {
+  assert.match(lire("app/boutik/[slug]/opengraph-image.tsx"), /return imageBoutique\(slugValide\(slug\) \? await getCreatorBySlug\(slug\)\.catch\(\(\) => null\) : null\);/);
+  assert.match(lire("app/createur/[id]/opengraph-image.tsx"), /return imageBoutique\(await getCreator\(id\)\.catch\(\(\) => null\)\);/);
+  assert.doesNotMatch(lire("app/createur/[id]/opengraph-image.tsx"), /new ImageResponse/, "une seule copie du rendu");
 });

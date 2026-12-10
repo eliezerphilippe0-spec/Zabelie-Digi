@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { getCreatorBySlug } from "@/lib/creators";
 import { getLang } from "@/lib/i18n-server";
 import { metaLangue } from "@/lib/langue-url";
+import { descriptionCourte, partage } from "@/lib/meta-page";
+import { t } from "@/lib/i18n";
 import { BoutiqueVue } from "@/components/boutique-vue";
 import { slugValide } from "@/lib/boutik-slug";
 
@@ -25,10 +27,24 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const creator = slugValide(slug) ? await getCreatorBySlug(slug) : null;
+  const [creator, lang] = await Promise.all([slugValide(slug) ? getCreatorBySlug(slug) : null, getLang()]);
+  if (!creator) return { title: "Boutik — Zabelie" };
+  /* Lot SEO du 2026-12-09 : chaque boutique reprenait SITE_DESCRIPTION, la
+   * même phrase pour toutes, et partageait sans aperçu propre. La description
+   * vient de la bio du vendeur ; sans bio, une phrase localisée qui le nomme.
+   * L'image vient de `opengraph-image.tsx` du dossier (Next l'ajoute seul). */
+  const title = `${creator.displayName} — Zabelie`;
+  const description = descriptionCourte(creator.bio) || t(lang, "meta.boutik.description", { name: creator.displayName });
+  const langue = metaLangue(`/boutik/${slug}`, lang);
+  const { openGraph, twitter } = partage(lang, title, description, langue.alternates.canonical);
   return {
-    title: creator ? `${creator.displayName} — Zabelie` : "Boutik — Zabelie",
-    ...(creator ? metaLangue(`/boutik/${slug}`, await getLang()) : {}),
+    title,
+    description,
+    ...langue,
+    // Sans `images` : celle du dossier (`opengraph-image.tsx`, la vitrine du vendeur)
+    // prime ; redonner l'image générique du site la masquerait.
+    openGraph: { ...openGraph, images: undefined },
+    twitter: { ...twitter, images: undefined },
   };
 }
 

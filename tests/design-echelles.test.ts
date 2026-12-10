@@ -110,7 +110,7 @@ test("E4 — plans de superposition nommés, aucun chiffre brut dans le TSX ni d
  */
 const COULEURS_EN_DUR: Record<string, string> = {
   "app/opengraph-image.tsx": "image générée côté serveur : pas de variable CSS au rendu",
-  "app/createur/[id]/opengraph-image.tsx": "image générée côté serveur : pas de variable CSS au rendu",
+  "components/og-boutique.tsx": "image générée côté serveur (aperçu boutique, /createur et /boutik) : pas de variable CSS au rendu",
   "app/produit/[slug]/opengraph-image.tsx": "image générée côté serveur : pas de variable CSS au rendu",
   "app/global-error.tsx": "remplace le layout : aucune feuille de style n'est chargée",
   "components/connexion-form.tsx": "logos Google et Microsoft : couleurs imposées par leurs fournisseurs",
