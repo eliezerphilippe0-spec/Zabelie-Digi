@@ -1,3 +1,4 @@
+import { creativeCopy } from "@/lib/creative-copy";
 import { formatHTG } from "@/lib/sample-data";
 import { ProductOffersEditor } from "@/components/product-offers-editor";
 import { sellerOffers } from "@/lib/product-offers-server";
@@ -407,6 +408,7 @@ export default async function VendrePage() {
       </details>
 
       <div id="mes-produits" className="scroll-mt-24">
+        <Link href="/studio-creatif" lang="ht" className="mb-5 inline-flex rounded-xl border border-line px-5 py-3 font-semibold">{creativeCopy.title}</Link>
       {mineError && <p role="alert" className="mt-6 text-sm text-danger-text">{t(lang, "seller.load.error")}</p>}
       {mine.length > 0 && (
         <div className="mt-10">

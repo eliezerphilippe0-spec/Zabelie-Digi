@@ -35,3 +35,6 @@ export const MEDIA_BUCKET = "product-covers";
 
 /** Pièces d'identité vendeur. Privé — le titulaire seul lit son dossier. */
 export const KYC_BUCKET = "kyc-documents";
+
+/** Private creative campaign snapshots. */
+export const CREATIVE_BUCKET = "creative-assets";

@@ -16,6 +16,8 @@ const API_ROOT = join(__dirname, "..", "app", "api");
 
 // Gardes reconnus dans le code source d'une route.
 const AUTH_GUARDS = [
+  // Returned guarded handler; auth/suspension/origin refusals exercised in creative-studio-server.test.ts.
+  /^export const (?:GET|POST|PATCH) = \([^\n]+\) => creativeApi\(req, async/m,
   /\.auth\.getUser\(\)/, // session Supabase validée côté serveur
   /getAdminUser\(/, // identité + rôle + MFA vérifiés (admin-mfa.test.ts)
   /getCurrentUser\(/, //    idem + rôle depuis profiles

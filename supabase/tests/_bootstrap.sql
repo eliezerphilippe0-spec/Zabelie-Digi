@@ -131,6 +131,8 @@ create schema if not exists storage;
 create table if not exists storage.buckets (
   id     text primary key,
   name   text,
+  file_size_limit bigint,
+  allowed_mime_types text[],
   public boolean
 );
 create table if not exists storage.objects (
