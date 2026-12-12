@@ -19,6 +19,7 @@ import {
 } from "@/lib/geo/country-backfill";
 import { POLICY_VERSION } from "@/lib/policy";
 import { isMissingFunction } from "@/lib/pg-errors";
+import { lireLimiteRemise } from "@/lib/fulfillment";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -116,9 +117,12 @@ export async function POST(req: Request) {
       // 2026-08-11) : un cours par Zoom, une consultation, une retouche
       // photo se livrent dans l'heure — exiger « au moins 1 jour »
       // obligeait le vendeur à annoncer plus lent qu'il ne l'est.
-      if (!Number.isInteger(d) || d < 0 || d > 365) {
+      // V-23 (`0136`) : borne haute = la limite d'expédition, LUE en base
+      // (l'appelant est déjà authentifié). Le trigger de garde l'impose aussi.
+      const max = await lireLimiteRemise(createAdminClient(), "shipment_deadline_days", 5);
+      if (!Number.isInteger(d) || d < 0 || d > max) {
         return NextResponse.json(
-          { error: t(lang, "api.delivery.days") },
+          { error: t(lang, "api.delivery.days", { max: String(max) }) },
           { status: 400 }
         );
       }
@@ -269,7 +273,8 @@ export async function POST(req: Request) {
       // au département.
       category_id: sousRayon.id,
       price_htg: Math.round(price),
-      delivery_days: deliveryDays,
+      // V-23 : le délai n'est plus écrit dans `products.delivery_days` — sa
+      // seule source est l'engagement, créé juste après l'insertion.
       service_includes: serviceIncludes.length > 0 ? serviceIncludes : null,
       // BL-103 (Gumroad — le fichier est exigé avant la mise en vente) : un
       // produit « fichier » naît en BROUILLON, invisible au public, et sera
@@ -289,7 +294,7 @@ export async function POST(req: Request) {
           physical: "draft",
         }) ?? "draft",
     })
-    .select("slug, status")
+    .select("id, slug, status")
     .single();
 
   if (error || !product) {
@@ -297,6 +302,21 @@ export async function POST(req: Request) {
       { error: error?.message ?? "Création échouée" },
       { status: 500 }
     );
+  }
+
+  // V-23 : le délai saisi à la publication devient l'engagement du vendeur
+  // (une seule source, lue par la fiche, /vendre et l'API). Zones et retrait
+  // vides, frais « à confirmer », disponibilité non confirmée : le vendeur
+  // complète dans l'éditeur. Un échec ne défait pas la fiche (brouillon) :
+  // le délai apparaît « manquant » dans sa checklist, rien n'est promis.
+  if (deliveryDays !== null) {
+    const { error: engagementError } = await admin.rpc("zabelie_save_product_commitment", {
+      p_product: product.id, p_seller: user.id, p_zones: "", p_pickup: "",
+      p_days: deliveryDays, p_fees: "quote", p_next: null, p_confirm: false,
+    });
+    if (engagementError) {
+      console.error("[publication] engagement non créé", engagementError.code, engagementError.message);
+    }
   }
 
   return NextResponse.json({ slug: product.slug, status: product.status });

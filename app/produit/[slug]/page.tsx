@@ -8,6 +8,7 @@ import { OFFER_UUID } from "@/lib/product-offers";
 import { RememberPublicListing } from "@/components/offline-marketplace";
 import { ProductCommitmentDetails } from "@/components/product-commitment-details";
 import { getProductCommitments } from "@/lib/product-commitments-server";
+import { delaiPromis } from "@/lib/product-commitments";
 import { marketplaceCopy } from "@/lib/marketplace-copy";
 import { headers } from "next/headers";
 import { getPublicDigitalRelease } from "@/lib/digital-studio-server";
@@ -268,11 +269,15 @@ export default async function ProductPage({
   const trustLabels = marketplaceCopy(lang);
   const kindKey = kindLabelKey(product.kind, product.id);
   const deliveryBulletKey = bulletKey(product.kind, product.id);
-  // La zone de livraison n'a pas encore de colonne : seul le repli « à
-  // convenir » est atteignable aujourd'hui pour un produit physique.
+  // V-23 : le délai promis a UNE source, les engagements du vendeur (`0107`),
+  // plafonnés à la limite d'expédition (`0136`). La colonne historique
+  // `products.delivery_days` n'est plus lue ici. Engagements illisibles →
+  // aucune pastille et « à convenir » : jamais un délai que rien ne garantit.
+  const engagement = commitments?.get(product.id);
+  const joursPromis = commitmentApplicable ? delaiPromis(engagement) : null;
   const delivery = deliveryNoticeKey(
     product.kind,
-    { zone: null, days: product.deliveryDays },
+    { zone: engagement?.zones ?? null, days: joursPromis },
     product.id
   );
 
@@ -340,14 +345,15 @@ export default async function ProductPage({
               {product.category}
             </span>
             {/* `!= null` et non truthy : 0 (« le jour même ») est une
-                valeur MOINS un manque — le test truthy le masquait. */}
-            {isService(product.kind, product.id) && product.deliveryDays != null && (
+                valeur MOINS un manque — le test truthy le masquait.
+                V-23 : physique ET prestation, lue dans les engagements. */}
+            {joursPromis != null && (
               <span className="rounded-full border border-line px-3 py-1 text-xs text-accent">
                 ⏱️{" "}
-                {product.deliveryDays === 0
+                {joursPromis === 0
                   ? t(lang, "product.delivery.sameday")
-                  : tn(lang, product.deliveryDays, "product.delivery.days.one", "product.delivery.days", {
-                      days: String(product.deliveryDays),
+                  : tn(lang, joursPromis, "product.delivery.days.one", "product.delivery.days", {
+                      days: String(joursPromis),
                     })}
               </span>
             )}

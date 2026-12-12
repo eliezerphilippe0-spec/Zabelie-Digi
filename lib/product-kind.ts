@@ -233,9 +233,9 @@ export function pickByKind<T>(
 }
 
 export type DeliveryDeclaration = {
-  /** Zone déclarée par le vendeur. Aucune colonne ne la porte encore. */
+  /** Communes desservies, déclarées dans les engagements (`0107`, `zones`). */
   zone?: string | null;
-  /** Délai déclaré par le vendeur, en jours. */
+  /** Délai promis, en jours — UNE source : les engagements (V-23, `0136`). */
   days?: number | null;
 };
 
@@ -260,16 +260,18 @@ export function deliveryNoticeKey(
     case "fichier":
       return { key: "product.delivery" };
     case "service":
-      // Le délai déclaré est déjà affiché en badge sur la fiche service.
+      // Le délai promis est déjà affiché en pastille en haut de la fiche.
       return { key: "product.delivery" };
     case "physical": {
       const zone = declared?.zone?.trim();
       const days = declared?.days;
       // Les deux informations, ou aucune : « livraison à [zone] » sans délai,
       // ou « sous 3 jours » sans zone, laisse l'acheteur inventer le reste.
-      if (zone && typeof days === "number" && days > 0) {
+      // 0 est une valeur (« le jour même »), pas un manque : test de présence.
+      // 1 est singulier dans les quatre langues, 0 a sa propre formule.
+      if (zone && typeof days === "number" && Number.isInteger(days) && days >= 0) {
         return {
-          key: "product.delivery.declared",
+          key: days === 0 ? "product.delivery.declared.sameday" : days === 1 ? "product.delivery.declared.one" : "product.delivery.declared",
           params: { zone, days: String(days) },
         };
       }

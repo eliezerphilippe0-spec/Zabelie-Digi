@@ -22,8 +22,9 @@ import { DICT, LANGS } from "@/lib/i18n";
 test("la route accepte 0 jour et refuse le négatif", () => {
   const src = readFileSync("app/api/products/route.ts", "utf8");
   assert.ok(
-    src.includes("d < 0 || d > 365"),
-    "la borne basse n'est pas 0 — le délai « jour même » est refusé côté serveur"
+    src.includes("d < 0 || d > max"),
+    "la borne basse n'est pas 0 — le délai « jour même » est refusé côté serveur " +
+      "(la borne haute est la limite d'expédition lue en base, V-23)"
   );
   assert.ok(!src.includes("d < 1 ||"), "la borne « au moins 1 jour » est revenue");
 });
@@ -38,13 +39,15 @@ test("le formulaire n'avale pas la saisie « 0 »", () => {
 });
 
 test("la fiche produit affiche la pastille à 0 jour", () => {
+  // V-23 : la pastille lit le délai promis des engagements (`joursPromis`),
+  // plus la colonne `products.delivery_days` — même garde, nouvelle source.
   const src = readFileSync("app/produit/[slug]/page.tsx", "utf8");
   assert.ok(
-    src.includes("product.deliveryDays != null"),
+    src.includes("joursPromis != null"),
     "le test truthy est revenu — la pastille disparaît à 0"
   );
   assert.ok(
-    src.includes("product.deliveryDays === 0"),
+    src.includes("joursPromis === 0"),
     "aucune branche « jour même » : 0 s'afficherait « Livraison en 0 jour(s) »"
   );
 });

@@ -61,8 +61,12 @@ export function PublishForm({
   aiActif = false,
   serviceStarters = [],
   starterLabels,
+  delaiMax = 365,
 }: {
   labels: PublishFormLabels;
+  /** V-23 : la limite d'expédition (`shipment_deadline_days`), lue en base par
+   * la page. La route la relit et le trigger de garde (`0136`) l'impose. */
+  delaiMax?: number;
   serviceStarters?: ServiceStarter[];
   starterLabels?: { heading: string; hint: string; confirmReplace: string };
   /**
@@ -290,7 +294,7 @@ export function PublishForm({
             className={input}
             type="number"
             min={0}
-            max={365}
+            max={delaiMax}
             placeholder={labels.deliveryDaysPh}
             aria-label={labels.deliveryDaysPh}
             value={form.deliveryDays}

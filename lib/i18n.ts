@@ -636,7 +636,7 @@ const fr = {
   "api.publish.limited": "Trop de publications — réessayez dans une minute.",
   "api.category.unknown": "Catégorie inconnue — choisissez un rayon dans la liste.",
   "api.policy.required": "Vous devez accepter les règles de vente.",
-  "api.delivery.days": "Délai de livraison : entre 0 (jour même) et 365 jours.",
+  "api.delivery.days": "Délai de livraison : entre 0 (jour même) et {max} jours.",
   "api.price.invalid": "Champs requis : titre, type valide, prix valide (0 HTG accepté pour un produit gratuit, jamais négatif).",
   "api.free.physical": "Un article livrable ne peut pas être offert à 0 HTG : les frais de remise resteraient à la charge du vendeur.",
   "api.free.closed": "L'acquisition gratuite n'est pas encore ouverte. Réessayez plus tard.",
@@ -800,6 +800,10 @@ const fr = {
   // protection de paiement ni de garantie tant que l'escrow est dormant.
   "product.delivery.declared":
     "Livraison : {zone}, sous {days} jours — indiqué par le vendeur",
+  "product.delivery.declared.one":
+    "Livraison : {zone}, sous {days} jour — indiqué par le vendeur",
+  "product.delivery.declared.sameday":
+    "Livraison : {zone}, le jour même — indiqué par le vendeur",
   "product.delivery.toAgree": "Livraison à convenir avec le vendeur",
   "product.secure": "✓ Paiement sécurisé, confirmé serveur-à-serveur",
   "product.file": "✓ Téléchargement immédiat du fichier",
@@ -1862,7 +1866,7 @@ const ht: Record<I18nKey, string> = {
   "api.publish.limited": "Twòp piblikasyon — tann yon minit.",
   "api.category.unknown": "Kategori sa a pa egziste — chwazi yon reyon nan lis la.",
   "api.policy.required": "Ou dwe aksepte règ vant yo.",
-  "api.delivery.days": "Delè livrezon : ant 0 (menm jou a) ak 365 jou.",
+  "api.delivery.days": "Delè livrezon : ant 0 (menm jou a) ak {max} jou.",
   "api.price.invalid": "Chan obligatwa : tit, tip valab, pri valab (0 HTG bon pou yon pwodwi gratis, men pa janm negatif).",
   "api.free.physical": "Yon atik pou livre pa ka bay a 0 HTG : se vandè a ki t ap peye pou remèt li.",
   "api.free.closed": "Jwenn gratis poko louvri. Eseye pita.",
@@ -2022,6 +2026,10 @@ const ht: Record<I18nKey, string> = {
   "product.delivery": "Disponib depi peman an konfime.",
   "product.delivery.declared":
     "Livrezon : {zone}, nan {days} jou — se vandè a ki bay enfòmasyon sa a.",
+  "product.delivery.declared.one":
+    "Livrezon : {zone}, nan {days} jou — se vandè a ki bay enfòmasyon sa a.",
+  "product.delivery.declared.sameday":
+    "Livrezon : {zone}, menm jou a — se vandè a ki bay enfòmasyon sa a.",
   "product.delivery.toAgree": "Livrezon : n ap antann ou ak vandè a.",
   "product.secure": "✓ Peman sekirize, konfime sèvè-a-sèvè",
   "product.file": "✓ Telechaje fichye a nan menm moman",
@@ -3060,7 +3068,7 @@ const en = {
   "api.publish.limited": "Too many listings — try again in a minute.",
   "api.category.unknown": "Unknown category — pick one from the list.",
   "api.policy.required": "You must accept the selling rules.",
-  "api.delivery.days": "Delivery time: between 0 (same day) and 365 days.",
+  "api.delivery.days": "Delivery time: between 0 (same day) and {max} days.",
   "api.price.invalid": "Required: title, valid type, valid price (0 HTG allowed for a free product, never negative).",
   "api.free.physical": "A deliverable item cannot be free: the seller would bear the handover cost.",
   "api.free.closed": "Free acquisition is not open yet. Please try again later.",
@@ -3220,6 +3228,10 @@ const en = {
   "product.delivery": "Available as soon as payment is confirmed.",
   "product.delivery.declared":
     "Delivery: {zone}, within {days} days — stated by the seller",
+  "product.delivery.declared.one":
+    "Delivery: {zone}, within {days} day — stated by the seller",
+  "product.delivery.declared.sameday":
+    "Delivery: {zone}, same day — stated by the seller",
   "product.delivery.toAgree": "Delivery to be arranged with the seller",
   "product.secure": "✓ Secure payment, confirmed server-to-server",
   "product.file": "✓ Immediate file download",
@@ -4268,7 +4280,7 @@ const es = {
   "api.publish.limited": "Demasiadas publicaciones — inténtalo en un minuto.",
   "api.category.unknown": "Categoría desconocida — elige una de la lista.",
   "api.policy.required": "Debes aceptar las reglas de venta.",
-  "api.delivery.days": "Plazo de entrega: entre 0 (mismo día) y 365 días.",
+  "api.delivery.days": "Plazo de entrega: entre 0 (mismo día) y {max} días.",
   "api.price.invalid": "Campos requeridos: título, tipo válido, precio válido (0 HTG para un producto gratuito, nunca negativo).",
   "api.free.physical": "Un artículo entregable no puede ser gratis: el vendedor asumiría el costo de entrega.",
   "api.free.closed": "La adquisición gratuita aún no está abierta. Inténtalo más tarde.",
@@ -4428,6 +4440,10 @@ const es = {
   "product.delivery": "Disponible en cuanto se confirme el pago.",
   "product.delivery.declared":
     "Entrega: {zone}, en {days} días — indicado por el vendedor",
+  "product.delivery.declared.one":
+    "Entrega: {zone}, en {days} día — indicado por el vendedor",
+  "product.delivery.declared.sameday":
+    "Entrega: {zone}, el mismo día — indicado por el vendedor",
   "product.delivery.toAgree": "Entrega a coordinar con el vendedor",
   "product.secure": "✓ Pago seguro, confirmado servidor a servidor",
   "product.file": "✓ Descarga inmediata del archivo",

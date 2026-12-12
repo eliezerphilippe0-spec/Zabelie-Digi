@@ -87,6 +87,7 @@ test("P3 — les deux formes existent dans les QUATRE langues", () => {
       "catalog.results",
       "product.reviews.badge",
       "product.delivery.days",
+      "product.delivery.declared",
       "creator.products.label",
     ] as const) {
       const one = DICT[lang][`${base}.one` as keyof (typeof DICT)[typeof lang]];
@@ -145,7 +146,7 @@ test("P5 — catalogue, fiche et boutique : le compte AFFICHÉ est celui qui dé
   const liaisons: Array<[string, RegExp, number]> = [
     ["app/catalogue/page.tsx", /`≥ \$\{total\}`\}\s*\{tn\(lang,\s*total,\s*"catalog\.results\.one",\s*"catalog\.results"\)\}/, 1],
     ["app/produit/[slug]/page.tsx", /\{product\.ratingCount\}\s*\{tn\(lang,\s*product\.ratingCount,\s*"product\.reviews\.badge\.one",\s*"product\.reviews\.badge"\)\}/g, 2],
-    ["app/produit/[slug]/page.tsx", /tn\(lang,\s*product\.deliveryDays,\s*"product\.delivery\.days\.one",\s*"product\.delivery\.days",\s*\{\s*days:\s*String\(product\.deliveryDays\)/, 1],
+    ["app/produit/[slug]/page.tsx", /tn\(lang,\s*joursPromis,\s*"product\.delivery\.days\.one",\s*"product\.delivery\.days",\s*\{\s*days:\s*String\(joursPromis\)/, 1],
     ["components/boutique-vue.tsx", /\{creator\.products\.length\}\s*\{tn\(lang,\s*creator\.products\.length,\s*"creator\.products\.label\.one",\s*"creator\.products\.label"\)\}/, 1],
   ];
   for (const [fichier, motif, attendu] of liaisons) {

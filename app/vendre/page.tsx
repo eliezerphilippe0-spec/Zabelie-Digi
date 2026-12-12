@@ -10,6 +10,8 @@ import { SellerLaunchPanel } from "@/components/seller-pricing-panel";
 import type { SellerPricing } from "@/lib/seller-pricing";
 import { ProductCommitmentEditor } from "@/components/product-commitment-editor";
 import { getProductCommitments } from "@/lib/product-commitments-server";
+import { delaiPromis } from "@/lib/product-commitments";
+import { lireLimiteRemise } from "@/lib/fulfillment";
 import { marketplaceCopy } from "@/lib/marketplace-copy";
 import { KIND_SERVICE as COMMITMENT_SERVICE, KIND_PHYSICAL as COMMITMENT_PHYSICAL } from "@/lib/product-kind";
 import { DigitalStudioEditor, DigitalDraftAction } from "@/components/digital-studio-editor";
@@ -283,6 +285,14 @@ export default async function VendrePage() {
   const offerText = offerCopy(lang);
   const commitments = await getProductCommitments(mine.filter(p => p.kind === COMMITMENT_SERVICE || p.kind === COMMITMENT_PHYSICAL).map(p => p.id));
   const trustLabels = marketplaceCopy(lang);
+  // V-23 (`0136`) : le délai promis est plafonné à la limite d'expédition. Elle
+  // vit dans une table révoquée au navigateur : seul le service role la lit, et
+  // UNIQUEMENT pour cet entier. Repli sur 5 (valeur d'amorçage) : le trigger de
+  // garde reste l'autorité, l'éditeur n'en est que l'écho lisible.
+  let delaiMax = 5;
+  if (commitments !== null) {
+    try { delaiMax = await lireLimiteRemise(createAdminClient(), "shipment_deadline_days", 5); } catch { /* repli ci-dessus */ }
+  }
   const { data: studioRows, error: studioError } = mine.length ? await supabase.from("zabelie_digital_studio").select("*").in("product_id", mine.map(p => p.id)) : { data: [], error: null };
   const studios = new Map((studioRows ?? []).map(row => [row.product_id, row as DigitalStudio]));
   const studioText = studioLabels(lang);
@@ -387,6 +397,7 @@ export default async function VendrePage() {
           pricing={pricing}
           lang={lang}
           aiActif={aiProviderDisponible() !== null}
+          delaiMax={delaiMax}
           categories={rayonsPublication}
           sousRayons={sousRayonsPublication}
           serviceStarters={availableServiceStarters(lang, rayonsPublication, sousRayonsPublication)}
@@ -485,7 +496,7 @@ export default async function VendrePage() {
                   <div className="my-4 rounded-xl border border-line p-4">
                     <h3 className="font-semibold">{t(lang, "seller.ready.title")}</h3>
                     <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-                      {sellerReadiness({ ...p, digitalDetails: digitalDetails?.get(p.id) }).map((check) => (
+                      {sellerReadiness({ ...p, delivery_days: commitments ? delaiPromis(commitments.get(p.id)) : p.delivery_days, digitalDetails: digitalDetails?.get(p.id) }).map((check) => (
                         <li key={check.key} className="flex items-start gap-2 text-xs">
                           <span aria-hidden="true" className={check.complete ? "text-success-text" : "text-warning-text"}>{check.complete ? "✓" : "○"}</span>
                           <span>{t(lang, check.key)} · {t(lang, check.complete ? "seller.ready.present" : "seller.ready.missing")}</span>
@@ -495,7 +506,7 @@ export default async function VendrePage() {
                     <p className="mt-3 text-xs text-mist">{t(lang, "seller.ready.note")}</p>
                     {isDownloadable(p.kind) && <p className="mt-2 text-xs text-mist">{t(lang, "seller.digital.guide")}</p>}
                   </div>
-                  {(p.kind === COMMITMENT_SERVICE || p.kind === COMMITMENT_PHYSICAL) && (commitments === null ? <p role="status" className="mt-4 text-sm text-mist">{trustLabels.missing}</p> : <ProductCommitmentEditor productId={p.id} initial={commitments.get(p.id)} labels={trustLabels} service={p.kind === COMMITMENT_SERVICE}/>)}
+                  {(p.kind === COMMITMENT_SERVICE || p.kind === COMMITMENT_PHYSICAL) && (commitments === null ? <p role="status" className="mt-4 text-sm text-mist">{trustLabels.missing}</p> : <ProductCommitmentEditor productId={p.id} initial={commitments.get(p.id)} labels={trustLabels} service={p.kind === COMMITMENT_SERVICE} maxDays={delaiMax}/>)}
                   {/* UX-02 : sur un BROUILLON seulement — la règle de l'atelier
                       numérique (on ne modifie qu'en brouillon) vaut pour la
                       photo que le public verra (SEC-01). */}

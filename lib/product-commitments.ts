@@ -4,13 +4,24 @@ export type ProductCommitment = {
 };
 export type CommitmentInput = Omit<ProductCommitment, "product_id" | "availability_confirmed_at"> & { confirmAvailability: boolean };
 
+/** Borne de la COLONNE (`0107`). La borne qui compte pour l'acheteur est plus
+ * basse : `shipment_deadline_days`, lue en base par l'appelant (V-23, `0136`). */
+export const DELAI_MAX_COLONNE = 365;
+
+/** Le délai promis, ou `null` s'il n'est pas déclaré. `0` (le jour même) est
+ * une valeur, pas un manque : ne JAMAIS le tester en vérité (`if (jours)`). */
+export function delaiPromis(commitment: Pick<ProductCommitment, "delivery_days"> | null | undefined): number | null {
+  const d = commitment?.delivery_days;
+  return typeof d === "number" && Number.isInteger(d) && d >= 0 ? d : null;
+}
+
 export function parseCommitment(value: unknown, now = Date.now()): CommitmentInput | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const p = value as Record<string, unknown>;
   if (typeof p.zones !== "string" || p.zones.trim().length > 300 ||
       typeof p.pickup !== "string" || p.pickup.trim().length > 180 ||
       (p.fees !== "included" && p.fees !== "quote") || typeof p.confirmAvailability !== "boolean") return null;
-  if (p.delivery_days !== null && (!Number.isInteger(p.delivery_days) || Number(p.delivery_days) < 0 || Number(p.delivery_days) > 365)) return null;
+  if (p.delivery_days !== null && (!Number.isInteger(p.delivery_days) || Number(p.delivery_days) < 0 || Number(p.delivery_days) > DELAI_MAX_COLONNE)) return null;
   if (p.next_available !== null) {
     if (typeof p.next_available !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(p.next_available)) return null;
     const date = Date.parse(p.next_available + "T23:59:59Z");

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readOfflineListings, rememberListing, OFFLINE_MAX_AGE, OFFLINE_LIMIT } from "../lib/marketplace-offline";
-import { parseCommitment, availabilityNeedsReview } from "../lib/product-commitments";
+import { parseCommitment, availabilityNeedsReview, delaiPromis } from "../lib/product-commitments";
 import { marketplaceCopy } from "../lib/marketplace-copy";
 import { t } from "../lib/i18n";
 import { topupConfiguration } from "../lib/topup-availability";
@@ -40,6 +40,13 @@ test("seller declarations validate lengths, dates and integer days", () => {
     { next_available: "2026-01-01" }, { next_available: "2035-01-01" },
   ]) assert.equal(parseCommitment({ ...valid, ...change }, now), null);
   assert.ok(parseCommitment({ ...valid, next_available: "2026-09-18" }, now));
+});
+test("the promised delay keeps 0 (same day) and refuses anything that is not a whole day count", () => {
+  assert.equal(delaiPromis({ delivery_days: 0 }), 0);
+  assert.equal(delaiPromis({ delivery_days: 5 }), 5);
+  for (const v of [null, undefined, { delivery_days: null }, { delivery_days: -1 }, { delivery_days: 1.5 }]) {
+    assert.equal(delaiPromis(v as Parameters<typeof delaiPromis>[0]), null);
+  }
 });
 test("availability never assumes a missing or old seller declaration is fresh", () => {
   assert.equal(availabilityNeedsReview(null, now), true);

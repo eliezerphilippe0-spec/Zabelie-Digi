@@ -1,5 +1,19 @@
 # OPS_TODO — Zabelie
 
+## Délai promis plafonné — migration 0136 à appliquer (12 octobre 2026)
+
+V-23 (`docs/02-DECISIONS.md`). **À appliquer AVANT le déploiement du code** :
+`0136_zabelie_delai_promis_plafond.sql` recopie dans les engagements les
+délais des prestations (3 au 2026-10-12, toutes archivées : 1, 1 et 0 jour) ;
+le nouveau code ne lit plus que les engagements. Dans l'autre ordre, ces
+fiches perdraient leur pastille jusqu'à l'application. L'ancien code reste
+compatible avec `0136` (seul effet : un délai > 5 jours y serait refusé en 503).
+Lu en production le 2026-10-12, lecture seule : limite
+`shipment_deadline_days` = 5, aucun engagement en base, aucun au-delà de la
+limite — les post-conditions ZB136 passeront. **Après application** : vérifier
+au registre (136 lignes pour 136 fichiers), le garde (`pg_get_functiondef`
+contient `commitment_days_over_limit`) et les trois engagements recopiés.
+
 ## Accueil vivant — ce qui reste au porteur (12 octobre 2026)
 
 V-22 (`docs/02-DECISIONS.md`) : décor illustré et apparitions légères sur

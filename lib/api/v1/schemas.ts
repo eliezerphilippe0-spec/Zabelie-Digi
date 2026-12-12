@@ -354,8 +354,9 @@ export const CheckInventoryOutput = z.object({
  * endpoint rapporte une déclaration, il n'estime rien et ne chiffre aucun
  * frais.
  *
- * ⚠️ `zone` est structurellement `null` aujourd'hui : aucune colonne ne le
- * porte (`app/produit/[slug]/page.tsx:129`). `source` dit laquelle des deux
+ * ⚠️ `zone` est structurellement `null` : les engagements (`0107`) portent
+ * les zones, mais v1 garde son contrat historique et ne les expose pas.
+ * Le délai, lui, vient des engagements (V-23, `0136`). `source` dit laquelle des deux
  * situations on est en train de lire — sans lui, « pas de zone déclarée » et
  * « le vendeur n'a pas pu la déclarer » seraient le même vide.
  */

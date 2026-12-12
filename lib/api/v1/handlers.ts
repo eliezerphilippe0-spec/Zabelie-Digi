@@ -39,6 +39,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { decoderCurseur, encoderCurseur } from "./cursor";
+import { delaiPromis } from "@/lib/product-commitments";
 import {
   API_V1_SEARCHABLE_KINDS,
   isProductKind,
@@ -216,6 +217,19 @@ export async function searchProducts(
   };
 }
 
+/** V-23 : le délai promis a UNE source, l'engagement du vendeur (`0107`),
+ * plafonné à la limite d'expédition (`0136`) — la même que lit la fiche.
+ * La RLS de `0107` n'ouvre que les engagements des produits publiés. */
+async function lireDelaiPromis(ctx: Contexte, productId: string): Promise<number | null> {
+  const { data, error } = await ctx.supabase
+    .from("zabelie_product_commitments")
+    .select("delivery_days")
+    .eq("product_id", productId)
+    .maybeSingle();
+  if (error) throw new ErreurApi("internal", "read_failed");
+  return delaiPromis(data as { delivery_days: number | null } | null);
+}
+
 // ═══════════════════════════ 2. get_product ═════════════════════════════════
 
 export async function getProduct(
@@ -224,7 +238,7 @@ export async function getProduct(
 ) {
   let q = ctx.supabase
     .from("products")
-    .select(`${COLONNES_PRODUIT}, delivery_days, service_includes`)
+    .select(`${COLONNES_PRODUIT}, service_includes`)
     .eq("status", "published");
   q = input.id ? q.eq("id", input.id) : q.eq("slug", input.slug!);
 
@@ -233,9 +247,9 @@ export async function getProduct(
   if (!data) throw new ErreurApi("not_found", "product_unknown");
 
   const p = data as unknown as LigneProduit & {
-    delivery_days: number | null;
     service_includes: string[] | null;
   };
+  const jours = await lireDelaiPromis(ctx, p.id);
 
   return {
     type: "product_detail" as const,
@@ -253,10 +267,7 @@ export async function getProduct(
        * (« pas de délai déclaré »), et `get_delivery_terms` porte la nuance
        * complète via `source`. C'est le seul endroit du fichier où la v1 en
        * dit moins que la base, et il est écrit plutôt que subi. */
-      declaredDeliveryDays:
-        typeof p.delivery_days === "number" && p.delivery_days > 0
-          ? p.delivery_days
-          : null,
+      declaredDeliveryDays: jours !== null && jours > 0 ? jours : null,
       serviceIncludes: p.service_includes,
       createdAt: new Date(p.created_at).toISOString(),
     },
@@ -533,13 +544,14 @@ export async function getDeliveryTerms(
 ) {
   const { data, error } = await ctx.supabase
     .from("products")
-    .select("id, kind, delivery_days")
+    .select("id, kind")
     .eq("id", input.productId)
     .eq("status", "published")
     .maybeSingle();
   if (error) throw new ErreurApi("internal", "read_failed");
   if (!data) throw new ErreurApi("not_found", "product_unknown");
-  const p = data as unknown as { id: string; kind: string; delivery_days: number | null };
+  const p = data as unknown as { id: string; kind: string };
+  const jours = await lireDelaiPromis(ctx, p.id);
 
   /* ⚠️ `0` = LE JOUR MÊME depuis `0088`, et ce n'est pas « non déclaré ».
    * `declaredDays` est `.positive()` au schéma, donc zéro n'y tient pas — mais
@@ -547,14 +559,15 @@ export async function getDeliveryTerms(
    * « sans lui, "pas de zone déclarée" et "le vendeur n'a pas pu la déclarer"
    * seraient le même vide ». Un vendeur qui a déclaré « jour même » A déclaré
    * quelque chose. */
-  const aDeclare = typeof p.delivery_days === "number";
+  const aDeclare = jours !== null;
 
   return {
     type: "delivery_terms" as const,
     productId: p.id,
     source: aDeclare ? ("seller_declared" as const) : ("not_declared" as const),
-    declaredDays: aDeclare && p.delivery_days! > 0 ? p.delivery_days : null,
-    // Aucune colonne ne porte la zone à ce jour — structurellement `null`.
+    declaredDays: jours !== null && jours > 0 ? jours : null,
+    // Les engagements (`0107`) portent les zones, mais v1 garde son contrat
+    // historique (`docs-copy.ts`) : elles ne sont pas exposées ici.
     zone: null,
     platformFulfilled: false as const,
   };
