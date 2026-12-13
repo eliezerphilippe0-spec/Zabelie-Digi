@@ -13,6 +13,7 @@ import { HeaderShell } from "@/components/header-shell";
 import { CategoryChips } from "@/components/category-chips";
 import { AccountMenu, MENU_LINK } from "@/components/account-menu";
 import { BarreNavigation } from "@/components/barre-navigation";
+import { CompteurPanierVisiteur } from "@/components/compteur-panier-visiteur";
 import { Icone } from "@/components/icone";
 import { getMenuRayons, type RayonMenu } from "@/lib/taxonomy";
 import { whatsappHref } from "@/lib/whatsapp";
@@ -209,6 +210,7 @@ export async function SiteNav({ activeHref, searchContext, searchPending = false
                 <circle cx="17" cy="19" r="1.4" />
               </Icone>
               <span className="sr-only text-sm font-semibold lg:not-sr-only">{t(lang, "cart.title")}</span>
+              {!user && <CompteurPanierVisiteur />}
               {articlesPanier !== null && articlesPanier > 0 && (
                 <span className="numeric absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-xs font-extrabold text-on-brand">
                   {articlesPanier}
@@ -250,6 +252,7 @@ export async function SiteNav({ activeHref, searchContext, searchPending = false
         panier: t(lang, "nav.bar.cart"),
       }}
       articlesPanier={articlesPanier}
+      visiteur={!user}
       compte={<AccountMenu label={t(lang, "nav.bar.account")} variante="barre">{liensCompte}</AccountMenu>}
     />
     </>

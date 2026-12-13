@@ -60,11 +60,13 @@ export function ProductCard({
   product,
   discovery = false,
   boutique = false,
+  single = false,
   labels = FALLBACK_LABELS,
 }: {
   product: ProductView;
   discovery?: boolean;
   boutique?: boolean;
+  single?: boolean;
   labels?: ProductCardLabels;
 }) {
   const cover = coverUrlAt(product.coverUrl, COVER_WIDTHS.card);
@@ -124,6 +126,9 @@ export function ProductCard({
         </span>}
         {!boutique && <span className="truncate text-sm text-mist">
           {labels.by} {product.creator}
+        </span>}
+        {single && labels.detail && <span className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-cloud underline underline-offset-4">
+          {labels.detail}<span aria-hidden="true">↗</span>
         </span>}
         {boutique && labels.detail && <span className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-cloud">{labels.detail}<span aria-hidden="true">↗</span></span>}
       </div>

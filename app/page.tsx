@@ -8,6 +8,15 @@ import Image from "next/image";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { HomeFeatured } from "@/components/home-featured";
+import { HomeDestination } from "@/components/home-destination";
+import { HomeRecent } from "@/components/home-recent";
+import { HOME_COPY } from "@/lib/home-copy";
+import { SHOPPING_COPY } from "@/lib/shopping-ai-copy";
+import { marketplaceCopy } from "@/lib/marketplace-copy";
+import { guideHref } from "@/lib/buying-guides";
+import { getZonesActives } from "@/lib/zones";
+import { destinationsAccueil } from "@/lib/home-destinations";
+import { chargerSelection, varierVendeurs } from "@/lib/home-sourcing";
 import "./home-discovery.css";
 import "./home-vivant.css";
 import { HomeChantier, HomeVitrine } from "@/components/home-vivant";
@@ -89,8 +98,7 @@ function HomeRow({
       <div className="flex items-baseline justify-between gap-4">
         <div>
           <h2>{title}</h2>
-          {subtitle && <p className="mt-2 text-sm text-mist">{subtitle}</p>}
-          {sell && <Link href="/vendre" className="inline-flex min-h-11 items-center text-sm font-semibold text-cloud underline underline-offset-4">{sell}</Link>}
+          {subtitle && !sell && <p className="mt-2 text-sm text-mist">{subtitle}</p>}
         </div>
         <Link href={href} className="bouton bouton-texte bouton-compact -my-3 shrink-0">
           {more}
@@ -98,9 +106,13 @@ function HomeRow({
       </div>
       <div className={`mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 ${primary && items.length < 4 ? "lg:max-w-3xl" : "md:grid-cols-4 lg:grid-cols-6"}`}>
         {items.map((p) => (
-          <ProductCard discovery={discovery} key={p.slug} product={p} labels={cardLabels} />
+          <ProductCard discovery={discovery} key={p.slug} product={p} labels={cardLabels} single={primary && items.length === 1} />
         ))}
       </div>
+      {subtitle && sell && <div className="mt-3 flex flex-wrap items-center gap-x-3 text-sm text-mist">
+        <p>{subtitle}</p>
+        {sell && <Link href="/vendre" className="inline-flex min-h-11 items-center font-semibold text-cloud underline underline-offset-4">{sell}</Link>}
+      </div>}
     </section>
   );
 }
@@ -143,17 +155,21 @@ async function ventesFlashAccueil(products: ProductView[]): Promise<FlashVitrine
 
 export default async function HomePage() {
   const discovery = isSupabaseConfigured() && Boolean(await readSellerPricing(await pricingClient()));
-  const [catalogue, lang, ventesPayees] = await Promise.all([
+  const [catalogue, lang, ventesPayees, zones] = await Promise.all([
     // getPublishedProducts lève en cas d'erreur Supabase (BL-116) ; l'accueil
     // distingue une panne du catalogue réellement vide.
-    getPublishedProducts().catch(() => {
+    getPublishedProducts().then(lot => chargerSelection(lot, vendeur => getPublishedProducts(undefined, vendeur))).catch(() => {
       console.warn("[accueil] catalogue indisponible");
       return null;
     }),
     getLang(),
     produitsAvecVentePayee(),
+    isSupabaseConfigured() ? getZonesActives().catch(() => []) : [],
   ]);
 
+  const navigation = <HomeDestination zones={destinationsAccueil(zones, lang)}
+    catalogue={t(lang, "hero.s1.cta")} labels={HOME_COPY[lang]} guide={guideHref(lang, "acheter-pour-un-proche")} />;
+  const offline = marketplaceCopy(lang);
   const products = catalogue ?? [];
   const flash = await ventesFlashAccueil(products);
   const categories = [...new Set(products.map((p) => p.category).filter(Boolean))].slice(0, 6);
@@ -170,11 +186,13 @@ export default async function HomePage() {
     lang,
     titleFallback: t(lang, "card.title.fallback"),
     photoMissing: t(lang, "home.photo.missing"),
+    detail: HOME_COPY[lang].offer,
   };
 
-  // Source ordered by creation date. No popularity or trend is inferred.
+  // Diversifier la sélection principale sans changer l’ordre des nouveautés.
+  const choix = varierVendeurs(products.filter(p => p.id !== featured?.id), featured?.creatorId);
   const { principaux, newest, fichiers, services, free } = allocateHomeRows([
-    { key: "principaux", items: products, limit: 12, primary: true },
+    { key: "principaux", items: choix, limit: 12, primary: true },
     { key: "newest", items: products, limit: 6 },
     { key: "fichiers", items: products.filter((p) => isDownloadable(p.kind)), limit: 6 },
     { key: "services", items: products.filter((p) => isService(p.kind, p.id)), limit: 6 },
@@ -281,12 +299,12 @@ export default async function HomePage() {
               <p className="text-on-chrome/90">
                 {t(lang, opening ? "launch.body" : "hero.s1.b")}
               </p>
-              <div className="launch-actions">
-                <Link href={opening ? "/vendre" : "/catalogue"} className="bouton bouton-primaire bouton-grand">
-                  {t(lang, opening ? "launch.cta" : "hero.s1.cta")}<span aria-hidden="true">↗</span>
+              {opening ? <div className="launch-actions">
+                <Link href="/vendre" className="bouton bouton-primaire bouton-grand">
+                  {t(lang, "launch.cta")}<span aria-hidden="true">↗</span>
                 </Link>
-                {opening && <Link href="/catalogue" className="editorial-link">{t(lang, "hero.s1.cta")}<span aria-hidden="true">→</span></Link>}
-              </div>
+                <Link href="/catalogue" className="editorial-link">{t(lang, "hero.s1.cta")}<span aria-hidden="true">→</span></Link>
+              </div> : navigation}
               {opening && <p className="launch-note">{t(lang, "launch.note")}</p>}
               {/* Preuve sociale (V-27 A15) : un chiffre réel, absent sous le seuil. */}
               {!opening && preuve !== null && <p className="home-preuve">{t(lang, "home.proof.sellers", { n: String(preuve) })}</p>}
@@ -328,6 +346,7 @@ export default async function HomePage() {
             </div>
           </nav>
         )}
+        {opening && <div className="mx-auto max-w-6xl px-5 pt-6">{navigation}</div>}
         {products.length === 0 && <MarketplaceUniverses lang={lang} />}
         {products.length === 0 && (
           <section className="home-catalogue-state mx-auto max-w-6xl px-5 py-8" aria-live="polite">
@@ -366,6 +385,16 @@ export default async function HomePage() {
         {fichiers.length > 0 && (
           <HomeRow discovery={discovery} title={t(lang, "sec.digital")} href="/catalogue?univers=numerique" more={t(lang, "home.all")} items={fichiers} cardLabels={cardLabels} />
         )}
+        <section className="home-return mx-auto max-w-6xl px-5 pt-10 md:pt-12" aria-labelledby="home-return-title">
+          <h2 id="home-return-title">{HOME_COPY[lang].return}</h2>
+          <div className="home-shortcuts">
+            <Link href="/favoris">{t(lang, "collections.favorites")}<span aria-hidden="true">↗</span></Link>
+            <Link href="/boutiques-suivies">{t(lang, "collections.shops")}<span aria-hidden="true">↗</span></Link>
+            <Link href="/mes-achats">{t(lang, "purchases.title")}<span aria-hidden="true">↗</span></Link>
+            <Link href="/assistant">{SHOPPING_COPY[lang].title}<span aria-hidden="true">↗</span></Link>
+          </div>
+          <HomeRecent title={offline.offlineTitle} erase={offline.erase} />
+        </section>
         {products.length > 0 && <MarketplaceUniverses lang={lang} />}
         {/* Cible de « Talents » (menu compte + pied de page) : posée sur une
             balise du FLUX, avant la rangée des services, jamais en prop d'une

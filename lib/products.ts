@@ -1,4 +1,5 @@
 import { noteAffichee } from "@/lib/note-affichee";
+import { TAILLE_VITRINE } from "@/lib/home-sourcing";
 import { cache } from "react";
 import type { CatalogueSort } from "@/lib/catalogue-query";
 import { createClient } from "@/lib/supabase/server";
@@ -289,7 +290,8 @@ function filterSample(
 
 /** Catalogue des produits publiés. Repli sur les données d'exemple si pas de base. */
 export async function getPublishedProducts(
-  filters?: ProductFilters
+  filters?: ProductFilters,
+  horsBoutique?: string,
 ): Promise<ProductView[]> {
   if (!isSupabaseConfigured()) return filterSample(demoView(), filters);
 
@@ -306,6 +308,7 @@ export async function getPublishedProducts(
 
     if (filters?.kind) query = query.eq("kind", filters.kind);
     if (filters?.sellerId) query = query.eq("seller_id", filters.sellerId);
+    if (horsBoutique) query = query.neq("seller_id", horsBoutique);
     if (filters?.searchTerms) {
       const terms = filters.searchTerms.slice(0, 8).map(t => t.replace(/[^\p{L}\p{N}]/gu, "")).filter(Boolean);
       if (!terms.length) query = query.eq("id", ZERO_UUID);
@@ -320,7 +323,7 @@ export async function getPublishedProducts(
 
     // BL-116 (C-6 — liste toujours bornée) : sans LIMIT, le HTML
     // du catalogue croissait linéairement avec l'offre (3G). 60 = ~2 écrans.
-    return query.order("created_at", { ascending: false }).limit(60) as unknown as PromiseLike<{
+    return query.order("created_at", { ascending: false }).limit(TAILLE_VITRINE) as unknown as PromiseLike<{
       data: Row[] | null;
       error: { code?: string; message?: string } | null;
     }>;

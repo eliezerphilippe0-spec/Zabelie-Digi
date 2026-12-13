@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icone } from "@/components/icone";
 import { entreeActive } from "@/lib/barre-navigation";
+import { CompteurPanierVisiteur } from "@/components/compteur-panier-visiteur";
 
 /**
  * BARRE DE NAVIGATION INFÉRIEURE — chantier design, Phase 4.5 (V-28 A19).
@@ -23,10 +24,12 @@ import { entreeActive } from "@/lib/barre-navigation";
 export function BarreNavigation({
   libelles,
   articlesPanier,
+  visiteur,
   compte,
 }: {
   libelles: { nav: string; accueil: string; rayons: string; panier: string };
   articlesPanier: number | null;
+  visiteur: boolean;
   compte: React.ReactNode;
 }) {
   const chemin = usePathname() ?? "/";
@@ -93,6 +96,7 @@ export function BarreNavigation({
               <circle cx="17" cy="19" r="1.4" />
             </Icone>
             <span className="barre-nav-libelle">{libelles.panier}</span>
+            {visiteur && <CompteurPanierVisiteur mobile />}
             {panier !== null && <span className="barre-nav-compteur numeric">{panier}</span>}
           </Link>
         </li>

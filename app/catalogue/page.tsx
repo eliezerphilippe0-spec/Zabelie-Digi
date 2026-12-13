@@ -7,6 +7,11 @@ import Link from "next/link";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { ProductCard } from "@/components/product-card";
+import { ChoixComparaison, ComparaisonCatalogue } from "@/components/comparaison-catalogue";
+import { libellesComparaison, type OffreComparable } from "@/lib/comparaison-catalogue";
+import { titreCarte } from "@/lib/home-sections";
+import { cardKindLabelKey, isService } from "@/lib/product-kind";
+import { formatHTG } from "@/lib/sample-data";
 import {
   getCatalogueCategories,
   getPublishedProductsPage,
@@ -194,12 +199,13 @@ export default async function CataloguePage({
   const filtre = Boolean(q) || activeCat !== "Tout" || !!universe || !!zoneId || minPrice !== undefined || maxPrice !== undefined;
 
   // BL-134 (FRONT-19) : pagination par lien GET, 0 JS — préserve q/cat, change page.
-  const hrefFor = (opts: { cat?: string; sous?: string | null; page?: number; q?: string | null }) => catalogueHref({
+  const filters = {
     univers: universe, q, cat: activeCat, sous,
     zd, zk: zkValide, zq: zqValide,
     min: minPrice === undefined ? undefined : String(minPrice),
     max: maxPrice === undefined ? undefined : String(maxPrice), tri: sort,
-  }, {
+  };
+  const hrefFor = (opts: { cat?: string; sous?: string | null; page?: number; q?: string | null }) => catalogueHref(filters, {
     ...opts,
     sous: opts.sous === null ? null : (opts.sous ?? (opts.cat ? null : sous)),
     page: opts.page ?? 1,
@@ -207,6 +213,8 @@ export default async function CataloguePage({
   const searchContext = Object.fromEntries(new URL(hrefFor({}), "https://zabelie.com").searchParams);
   delete searchContext.q;
   const cardLabels = {
+    titleFallback: t(lang, "card.title.fallback"),
+    photoMissing: t(lang, "home.photo.missing"),
     kindFile: t(lang, "card.kind.file"),
     kindService: t(lang, "card.kind.service"),
     kindPhysical: t(lang, "card.kind.physical"),
@@ -217,48 +225,85 @@ export default async function CataloguePage({
   };
   const catHref = (c: string) => hrefFor({ cat: c, sous: null, page: 1 });
   const sousHref = (slug: string | null) => hrefFor({ sous: slug, page: 1 });
+  const libelles = libellesComparaison(lang);
+  const actifs = [
+    q && { label: "« " + q + " »", href: hrefFor({ q: null }) },
+    activeCat !== "Tout" && { label: activeCat, href: catHref("Tout") },
+    sous && { label: facettes.find((f) => f.slug === sous)?.label ?? sous, href: sousHref(null) },
+    zoneId && { label: zoneActive ? libelleZone(zoneActive, lang) : t(lang, "zone.filter.title"), href: catalogueHref(filters, { zd: null, zk: null, zq: null }) },
+    minPrice !== undefined && { label: "≥ " + formatHTG(minPrice), href: catalogueHref(filters, { min: null }) },
+    maxPrice !== undefined && { label: "≤ " + formatHTG(maxPrice), href: catalogueHref(filters, { max: null }) },
+    sort !== "recent" && {
+      label: t(lang, sort === "ventes" ? "catalog.sort.sales" : sort === "prix-croissant" ? "catalog.sort.asc" : "catalog.sort.desc"),
+      href: catalogueHref(filters, { tri: null }),
+    },
+  ];
+  const comparer = products.length + approchants.length > 1;
+  const offres: OffreComparable[] = comparer ? [...products, ...approchants].map((p, index) => {
+    const type = cardKindLabelKey(p.kind, p.id);
+    const prestation = isService(p.kind, p.id);
+    return {
+      id: p.id, href: (discovery ? "/decouvrir/" : "/produit/") + p.slug,
+      titre: titreCarte(p.title, cardLabels.titleFallback, undefined, p.slug),
+      prix: p.priceHTG, vendeur: p.creator, type: type && t(lang, type),
+      description: p.blurb, note: p.ratingAvg, avis: p.ratingCount,
+      delai: prestation ? p.deliveryDays : null,
+      inclus: prestation ? p.serviceIncludes : [],
+      approchante: index >= products.length,
+    };
+  }) : [];
 
   return (
     <div className="bg-grain min-h-dvh editorial-page editorial-catalogue">
       <SiteNav activeHref={universe ? universeHref(universe) : "/catalogue"} searchContext={{ query: q, filters: searchContext }} />
 
       <main id="main">
-      <section className="mx-auto max-w-6xl px-5 pb-4 pt-4 sm:pb-10 sm:pt-8">
-        <nav aria-label={t(lang, "nav.breadcrumb")} className="mb-3 flex flex-wrap items-center gap-2 text-sm text-mist sm:mb-5">
+      <section className="mx-auto max-w-6xl px-5 max-sm:py-3!">
+        <nav aria-label={t(lang, "nav.breadcrumb")} className="mb-5 hidden flex-wrap items-center gap-2 text-sm text-mist sm:flex">
           <Link href="/" className="-mx-1.5 inline-flex min-h-11 items-center -my-3 px-1.5 underline underline-offset-4">{t(lang, "nav.home")}</Link>
           <span aria-hidden="true">/</span>
           {selection ? <><Link href="/catalogue" className="-mx-1.5 inline-flex min-h-11 items-center -my-3 px-1.5 underline underline-offset-4">{t(lang, "catalog.title")}</Link><span aria-hidden="true">/</span><span aria-current="page">{t(lang, selection.title)}</span></> : <span aria-current="page">{t(lang, "catalog.title")}</span>}
         </nav>
-        <h1>
-          {selection ? t(lang, selection.title) : t(lang, "catalog.title")}
-        </h1>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h1>{selection ? t(lang, selection.title) : t(lang, "catalog.title")}</h1>
+          <p className="text-sm text-mist">
+            {totalExact ? total : `≥ ${total}`} {tn(lang, total, "catalog.results.one", "catalog.results")}
+            {q && <span className="sr-only"> {t(lang, "catalog.for")} « {q} »</span>}.
+          </p>
+        </div>
         {universe === "services" && (
-          <section className="mt-5 rounded-xl border border-line p-4" aria-labelledby="service-buying-guide">
-            <h2 id="service-buying-guide" className="titre-bloc">{serviceGuide.buyerTitle}</h2>
+          <details className="mt-2" aria-labelledby="service-buying-guide">
+            <summary id="service-buying-guide" className="min-h-11 cursor-pointer py-3 text-sm font-semibold">{serviceGuide.buyerTitle}</summary>
             <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-mist">
               {serviceGuide.buyerSteps.map((step) => <li key={step}>{step}</li>)}
             </ol>
             <Link href="/vendre" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline">{serviceGuide.sell}</Link>
-          </section>
+          </details>
         )}
-        {selection && <p className="mt-3 max-w-2xl text-mist">{t(lang, selection.description)}</p>}
+        {selection && <p className="mt-3 hidden max-w-2xl text-mist sm:block">{t(lang, selection.description)}</p>}
         {/* UNE LIGNE SUR TÉLÉPHONE (audit du 2026-11-10, P0-5). Les puces d'univers
             puis de rayon s'enroulaient sur cinq lignes : à 360 × 800, la première
             carte commençait à 743 px, soit exactement sous la barre du bas. Aucun
             produit dans le premier écran d'un catalogue. Sous `sm`, chaque rangée
             défile à l'horizontale (même écriture que les onglets de `/vendre`) ;
             au-delà, elle s'enroule comme avant. Rien n'est retiré ni réordonné. */}
-        <nav aria-label={t(lang, "universe.nav")} className="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:mt-6 sm:flex-wrap sm:px-0">
-          <Link href="/catalogue" aria-current={!universe ? "page" : undefined} className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm ${!universe ? "border-cloud bg-cloud text-ink" : "border-line text-mist hover:border-accent"}`}>{t(lang, "nav.catalog")}</Link>
-          {(Object.keys(CATALOGUE_UNIVERSES) as (keyof typeof CATALOGUE_UNIVERSES)[]).map((key) => <Link key={key} href={universeHref(key)} aria-current={universe === key ? "page" : undefined} className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm ${universe === key ? "border-cloud bg-cloud text-ink" : "border-line text-mist hover:border-accent"}`}>{t(lang, CATALOGUE_UNIVERSES[key].title)}</Link>)}
+        <nav aria-label={t(lang, "universe.nav")} className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:mt-6 sm:flex-wrap sm:px-0">
+          <Link href={catalogueHref(filters, { univers: null })} aria-current={!universe ? "page" : undefined} className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm ${!universe ? "border-cloud bg-cloud text-ink" : "border-line text-mist hover:border-accent"}`}>{t(lang, "nav.catalog")}</Link>
+          {(Object.keys(CATALOGUE_UNIVERSES) as (keyof typeof CATALOGUE_UNIVERSES)[]).map((key) => <Link key={key} href={catalogueHref(filters, { univers: key })} aria-current={universe === key ? "page" : undefined} className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm ${universe === key ? "border-cloud bg-cloud text-ink" : "border-line text-mist hover:border-accent"}`}>{t(lang, CATALOGUE_UNIVERSES[key].title)}</Link>)}
         </nav>
-        <p className="mt-2 text-sm text-mist">
-          {totalExact ? total : `≥ ${total}`} {tn(lang, total, "catalog.results.one", "catalog.results")}
-          {q ? ` ${t(lang, "catalog.for")} « ${q} »` : ""}
-          {activeCat !== "Tout" ? ` · ${activeCat}` : ""}
-          {sous ? ` · ${facettes.find((f) => f.slug === sous)?.label ?? sous}` : ""}
-          {zoneActive ? ` · ${libelleZone(zoneActive, lang)}` : ""}.
-        </p>
+        {actifs.some(Boolean) && (
+          <ul className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+            {actifs.map((filtre) => filtre && (
+              <li key={filtre.href}>
+                <Link href={filtre.href} className="bouton bouton-secondaire bouton-compact">
+                  <span className="sr-only">{libelles.retirer} </span>
+                  <span className="max-w-48 truncate">{filtre.label}</span>
+                  <span aria-hidden="true">×</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {/* ── CE QUE L'ÉTOILE VEUT DIRE ICI ───────────────────────────────
             Ajouté le 2026-08-27, après avoir regardé ce que font trois
@@ -292,21 +337,22 @@ export default async function CataloguePage({
           </p>
         )}
 
-        <details className="catalogue-filter-panel" open={minPrice !== undefined || maxPrice !== undefined || sort !== "recent" || priceRangeInvalid || Boolean(zoneId)}><summary>{t(lang, "catalog.filters")}<span aria-hidden="true">+</span></summary>
-        <form action="/catalogue" className="mt-6 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-surface p-4" aria-label={t(lang, "catalog.filters")}>
+        <details className="catalogue-filter-panel max-sm:mt-2!" open={priceRangeInvalid || Boolean(zoneId)}>
+        <summary>{t(lang, "catalog.filters")}<span aria-hidden="true">+</span></summary>
+        <form id="filtres-catalogue" action="/catalogue" className="grid scroll-mt-32 grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap" aria-label={t(lang, "catalog.filters")}>
           {Object.entries(searchContext).filter(([key]) => !["min", "max", "tri"].includes(key)).map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}
           {q && <input type="hidden" name="q" value={q} />}
-          <label className="grid gap-2 text-sm text-mist">
+          <label className="grid min-w-0 gap-2 text-sm text-mist sm:w-36">
             {t(lang, "catalog.min")}
-            <input name="min" type="number" inputMode="numeric" min="0" max="2147483647" step="1" defaultValue={minPrice ?? ""} aria-invalid={priceRangeInvalid || undefined} aria-describedby={priceRangeInvalid ? "prix-erreur" : undefined} className="champ w-36" />
+            <input name="min" type="number" inputMode="numeric" min="0" max="2147483647" step="1" defaultValue={minPrice ?? ""} aria-invalid={priceRangeInvalid || undefined} aria-describedby={priceRangeInvalid ? "prix-erreur" : undefined} className="champ min-w-0" />
           </label>
-          <label className="grid gap-2 text-sm text-mist">
+          <label className="grid min-w-0 gap-2 text-sm text-mist sm:w-36">
             {t(lang, "catalog.max")}
-            <input name="max" type="number" inputMode="numeric" min="0" max="2147483647" step="1" defaultValue={maxPrice ?? ""} aria-invalid={priceRangeInvalid || undefined} aria-describedby={priceRangeInvalid ? "prix-erreur" : undefined} className="champ w-36" />
+            <input name="max" type="number" inputMode="numeric" min="0" max="2147483647" step="1" defaultValue={maxPrice ?? ""} aria-invalid={priceRangeInvalid || undefined} aria-describedby={priceRangeInvalid ? "prix-erreur" : undefined} className="champ min-w-0" />
           </label>
-          <label className="grid flex-1 gap-2 text-sm text-mist">
+          <label className="col-span-2 grid min-w-0 flex-1 gap-2 text-sm text-mist sm:min-w-44">
             {t(lang, "catalog.sort")}
-            <select name="tri" defaultValue={sort} className="champ min-w-44">
+            <select name="tri" defaultValue={sort} className="champ min-w-0">
               <option value="recent">{t(lang, "catalog.sort.recent")}</option>
               <option value="prix-croissant">{t(lang, "catalog.sort.asc")}</option>
               <option value="prix-decroissant">{t(lang, "catalog.sort.desc")}</option>
@@ -314,8 +360,8 @@ export default async function CataloguePage({
             </select>
           </label>
           <button type="submit" className="bouton bouton-primaire bouton-compact">{t(lang, "zone.filter.apply")}</button>
-          {filtre && <Link href={universe ? universeHref(universe) : "/catalogue"} className="bouton bouton-texte bouton-compact">{t(lang, "catalog.reset")}</Link>}
-          {priceRangeInvalid && <MessageErreur id="prix-erreur" className="w-full">{t(lang, "catalog.price.invalid")}</MessageErreur>}
+          {(filtre || sort !== "recent") && <Link href={universe ? universeHref(universe) : "/catalogue"} className="bouton bouton-texte bouton-compact">{t(lang, "catalog.reset")}</Link>}
+          {priceRangeInvalid && <MessageErreur id="prix-erreur" className="col-span-2 w-full">{t(lang, "catalog.price.invalid")}</MessageErreur>}
         </form>
 
         {/* Filtre par zone (PR-Z3, docs/33 §4) — GET, cascade SANS JS :
@@ -414,19 +460,20 @@ export default async function CataloguePage({
 
         {/* Filtres catégories — masqués tant qu'il n'y a rien à filtrer :
             une seule puce « Tout » n'est pas un filtre, c'est du décor. */}
-        {categories.length > 0 && (
-        <div className="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+        {(categories.length > 1 || (categories.length > 0 && activeCat !== "Tout")) && (
+        <div className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:mt-4 sm:flex-wrap sm:px-0">
           {CATEGORIES.map((c) => (
             <Link
               key={c}
               href={catHref(c)}
+              aria-current={c === activeCat ? "page" : undefined}
               className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-4 py-1.5 text-sm transition ${
                 c === activeCat
                   ? "border-transparent bg-cloud text-ink"
                   : "border-line text-mist hover:border-accent/50 hover:text-cloud"
               }`}
             >
-              {c}
+              {c === "Tout" ? t(lang, "home.all") : c}
             </Link>
           ))}
         </div>
@@ -436,10 +483,11 @@ export default async function CataloguePage({
             s'il y a de quoi choisir — un seul rayon n'est pas une navigation,
             et zéro rayon ne doit rien afficher du tout (V-13). */}
         {facettes.length > 1 && (
-          <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
+          <div className="-mx-5 mt-2 flex gap-2 overflow-x-auto border-t border-line px-5 pt-2 sm:mx-0 sm:flex-wrap sm:px-0">
             <Link
               href={sousHref(null)}
-              className={`rounded-full px-3 py-1 text-xs transition ${
+              aria-current={!sous ? "page" : undefined}
+              className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-3 py-1 text-sm transition ${
                 !sous ? "bg-cloud text-ink" : "text-mist hover:text-cloud"
               }`}
             >
@@ -449,7 +497,8 @@ export default async function CataloguePage({
               <Link
                 key={f.slug}
                 href={sousHref(f.slug)}
-                className={`rounded-full px-3 py-1 text-xs transition ${
+                aria-current={f.slug === sous ? "page" : undefined}
+                className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 py-1 text-sm transition ${
                   f.slug === sous ? "bg-cloud text-ink" : "text-mist hover:text-cloud"
                 }`}
               >
@@ -590,7 +639,7 @@ export default async function CataloguePage({
             </EtatVide>
           )
         ) : (
-          <>
+          <ComparaisonCatalogue key={hrefFor({ page })} offres={offres} libelles={libelles}>
             {/* EXACTS D'ABORD, APPROCHANTS ENSUITE (audit du 2026-11-10, P0-1).
                 Depuis que le rattrapage s'ouvre à « peu de résultats » (audit
                 #7), une recherche qui trouvait 1 ou 2 exacts ET des approchants
@@ -603,19 +652,10 @@ export default async function CataloguePage({
             <>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {products.map((p) => (
-                <ProductCard discovery={discovery}
-                  key={p.slug}
-                  product={p}
-                  labels={{
-                    kindFile: t(lang, "card.kind.file"),
-                    kindService: t(lang, "card.kind.service"),
-                    kindPhysical: t(lang, "card.kind.physical"),
-                    by: t(lang, "product.by"),
-                    sales: t(lang, "product.sales"),
-                    salesOne: t(lang, "product.sales.one"),
-                    lang,
-                  }}
-                />
+                <div key={p.slug} className="flex min-w-0 flex-col [&>a]:flex-1">
+                  <ProductCard discovery={discovery} product={p} labels={cardLabels} />
+                  {comparer && <ChoixComparaison id={p.id} />}
+                </div>
               ))}
             </div>
             {(hasMore || page > 1) && (
@@ -660,12 +700,15 @@ export default async function CataloguePage({
                 </p>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                   {approchants.map((p) => (
-                    <ProductCard discovery={discovery} key={p.slug} product={p} labels={cardLabels} />
+                    <div key={p.slug} className="flex min-w-0 flex-col [&>a]:flex-1">
+                      <ProductCard discovery={discovery} product={p} labels={cardLabels} />
+                      {comparer && <ChoixComparaison id={p.id} />}
+                    </div>
                   ))}
                 </div>
               </div>
             )}
-          </>
+          </ComparaisonCatalogue>
         )}
       </section>
       </main>

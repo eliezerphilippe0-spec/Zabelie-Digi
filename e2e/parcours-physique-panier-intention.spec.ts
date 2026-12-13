@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { t } from "../lib/i18n";
+import { CLE_PANIER_VISITEUR } from "../lib/panier-visiteur";
 
 /**
  * « AJOUTER AU PANIER » SANS COMPTE — l'intention survit à la connexion.
@@ -46,7 +47,20 @@ async function panier(page: Page, etat: { connecte: boolean }) {
   return ajouts;
 }
 
+// Navigation privée ou quota insuffisant pour le panier. L'intention de
+// secours, plus légère, doit survivre à cette seule écriture refusée.
+async function bloquerPanierLocal(page: Page) {
+  await page.addInitScript((cle) => {
+    const ecrire = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (nom, contenu) {
+      if (nom === cle) throw new DOMException("Quota", "QuotaExceededError");
+      ecrire.call(this, nom, contenu);
+    };
+  }, CLE_PANIER_VISITEUR);
+}
+
 test("intention : clic sans compte → connexion → retour connecté, l'article est ajouté une seule fois", async ({ page }) => {
+  await bloquerPanierLocal(page);
   const etat = { connecte: false };
   const ajouts = await panier(page, etat);
 
@@ -71,6 +85,7 @@ test("intention : clic sans compte → connexion → retour connecté, l'article
 });
 
 test("intention : revenu SANS compte (connexion abandonnée), rien ne part et aucune boucle de redirection", async ({ page }) => {
+  await bloquerPanierLocal(page);
   const etat = { connecte: false };
   let appels = 0;
   page.on("request", (r) => { if (r.method() === "POST" && new URL(r.url()).pathname === "/api/panier") appels++; });
@@ -95,4 +110,52 @@ test("intention : connecté SANS clic préalable (lien direct ou forgé), aucun 
   await expect(page.getByRole("button", { name: t("fr", "cart.add"), exact: true })).toBeVisible();
   await page.waitForTimeout(500);
   expect(ajouts).toEqual([]);
+});
+
+const FILTRE = "/produit/filtre-huile-corolla";
+const FILTRE_ID = "44444444-4444-4444-4444-444444444444";
+const contenuLocal = (page: Page) => page.evaluate((cle) => sessionStorage.getItem(cle), CLE_PANIER_VISITEUR);
+
+test("panier visiteur : ajout local, compteur mobile, rechargement et retrait sans inscription", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const ecritures = await panier(page, { connecte: true });
+  await page.goto(FILTRE);
+  await page.getByRole("button", { name: t("fr", "cart.add"), exact: true }).click();
+  await expect(page.getByText(t("fr", "cart.added"), { exact: true })).toBeVisible();
+  await expect(page.locator(".barre-nav-compteur")).toHaveText("1");
+  expect(await contenuLocal(page)).toBe(JSON.stringify([FILTRE_ID]));
+  await page.getByRole("link", { name: t("fr", "cart.see"), exact: true }).click();
+  await expect(page).toHaveURL(/\/panier$/);
+  await expect(page.locator("main a[href='" + FILTRE + "']")).toBeVisible();
+  await page.reload();
+  await expect(page.locator("main a[href='" + FILTRE + "']")).toHaveText("Filtre à huile Corolla");
+  await page.getByRole("button", { name: /Retirer Filtre/ }).click();
+  await expect(page.locator(".barre-nav-compteur")).toHaveCount(0);
+  expect(await contenuLocal(page)).toBeNull();
+  expect(ecritures).toEqual([]);
+});
+
+test("panier visiteur : confirmer après connexion, conserver en cas de panne, réessayer sans doublon", async ({ page }) => {
+  const requetes: unknown[] = [];
+  await page.route("**/api/panier", async route => {
+    requetes.push(route.request().postDataJSON());
+    if (requetes.length === 1) return route.abort("failed");
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto(FILTRE);
+  await page.getByRole("button", { name: t("fr", "cart.add"), exact: true }).click();
+  await expect(page.getByText(t("fr", "cart.added"), { exact: true })).toBeVisible();
+  await connecte(page);
+  await page.goto("/panier");
+  const importer = page.getByRole("button", { name: /Ajouter les offres disponibles/ });
+  await expect(importer).toBeVisible();
+  expect(requetes).toEqual([]);
+  await importer.click();
+  await expect(page.getByText(/Certains articles restent/)).toBeVisible();
+  expect(await contenuLocal(page)).toBe(JSON.stringify([FILTRE_ID]));
+  await importer.click();
+  await expect.poll(() => contenuLocal(page)).toBeNull();
+  await page.reload();
+  await expect(importer).toHaveCount(0);
+  expect(requetes).toEqual(Array(2).fill({ productId: FILTRE_ID, compteAttendu: "11111111-1111-1111-1111-111111111111" }));
 });

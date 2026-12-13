@@ -18,6 +18,9 @@ import type { Lang } from "@/lib/i18n";
 import { Prix } from "@/components/prix";
 import { EtatVide } from "@/components/etat-vide";
 import { Icone } from "@/components/icone";
+import { PanierVisiteur } from "@/components/panier-visiteur";
+import { libellesPanierVisiteur } from "@/lib/panier-visiteur-libelles";
+import { isSupabaseConfigured } from "@/lib/products";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Mon panier — Zabelie", robots: { index: false, follow: false } };
@@ -35,21 +38,22 @@ export const metadata = { title: "Mon panier — Zabelie", robots: { index: fals
  */
 export default async function PanierPage() {
   const lang = await getLang();
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const supabase = isSupabaseConfigured() ? await createClient() : null;
+  const user = supabase ? (await supabase.auth.getUser()).data.user : null;
+  const texte = libellesPanierVisiteur(lang);
 
-  if (!user) {
+  if (!user || !supabase) {
     return (
       <Coquille titre={t(lang, "cart.title")}>
-        <p className="mt-4 text-sm text-mist">{t(lang, "cart.login.b")}</p>
-        <Link
-          href={`/connexion?next=${encodeURIComponent("/panier")}`}
-          className="bouton bouton-primaire bouton-compact mt-4"
-        >
-          {t(lang, "nav.login")}
-        </Link>
+        <PanierVisiteur texte={texte}>
+          <p className="mt-4 text-sm text-mist">{t(lang, "cart.login.b")}</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link href={`/connexion?next=${encodeURIComponent("/panier")}`} className="bouton bouton-primaire bouton-compact">
+              {t(lang, "nav.login")}
+            </Link>
+            <Link href="/catalogue" className="bouton bouton-secondaire bouton-compact">{texte.poursuivre}</Link>
+          </div>
+        </PanierVisiteur>
       </Coquille>
     );
   }
@@ -134,15 +138,19 @@ export default async function PanierPage() {
         // est la pire chose qu'une boutique puisse montrer.
         <p className="mt-4 text-sm text-danger-text">{t(lang, "error.generic")}</p>
       )}
-      {!error && items.length === 0 && (
-        <EtatVide className="mt-6" titre={t(lang, "cart.empty")}>
-          <Link
-            href="/catalogue"
-            className="bouton bouton-primaire mt-5"
-          >
-            {t(lang, "nav.catalog")}
-          </Link>
-        </EtatVide>
+      {!error && (
+        <PanierVisiteur key={user.id} compte={user.id} presents={items.map(l => l.product_id)} texte={texte}>
+          {items.length === 0 && (
+            <EtatVide className="mt-6" titre={t(lang, "cart.empty")}>
+              <Link
+                href="/catalogue"
+                className="bouton bouton-primaire mt-5"
+              >
+                {t(lang, "nav.catalog")}
+              </Link>
+            </EtatVide>
+          )}
+        </PanierVisiteur>
       )}
       {!error && items.length > 0 && (
         <>

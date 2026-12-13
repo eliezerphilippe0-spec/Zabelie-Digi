@@ -68,9 +68,9 @@ test("P2 — le rendu réel : le défaut de production ne peut plus revenir", ()
   assert.equal(`1 ${tn("fr", 1, "product.reviews.badge.one", "product.reviews.badge")}`, "1 avis vérifié");
   assert.equal(`3 ${tn("fr", 3, "product.reviews.badge.one", "product.reviews.badge")}`, "3 avis vérifiés");
   assert.equal(`2 ${tn("es", 2, "product.reviews.badge.one", "product.reviews.badge")}`, "2 reseñas verificadas");
-  assert.equal(tn("fr", 1, "product.delivery.days.one", "product.delivery.days", { days: "1" }), "Livraison en 1 jour");
-  assert.equal(tn("fr", 5, "product.delivery.days.one", "product.delivery.days", { days: "5" }), "Livraison en 5 jours");
-  assert.equal(tn("en", 1, "product.delivery.days.one", "product.delivery.days", { days: "1" }), "Delivery in 1 day");
+  assert.equal(tn("fr", 1, "product.delivery.days.one", "product.delivery.days", { days: "1" }), "1 jour selon le vendeur");
+  assert.equal(tn("fr", 5, "product.delivery.days.one", "product.delivery.days", { days: "5" }), "5 jours selon le vendeur");
+  assert.equal(tn("en", 1, "product.delivery.days.one", "product.delivery.days", { days: "1" }), "Seller estimates 1 day");
   assert.equal(`1 ${tn("fr", 1, "creator.products.label.one", "creator.products.label")}`, "1 produit en ligne");
   assert.equal(`7 ${tn("en", 7, "creator.products.label.one", "creator.products.label")}`, "7 products online");
   assert.equal(`7 ${tn("ht", 7, "creator.products.label.one", "creator.products.label")}`, "7 pwodwi an liy");
