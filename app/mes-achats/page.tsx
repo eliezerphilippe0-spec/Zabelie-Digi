@@ -1,5 +1,11 @@
 import { supportCopy } from "@/lib/support-copy";
 import { OrderHelp } from "@/components/order-help";
+import { ProductOffers } from "@/components/product-offers";
+import { Prix } from "@/components/prix";
+import { apresAchat } from "@/lib/apres-achat-serveur";
+import { offerCopy } from "@/lib/product-offer-copy";
+import { decouverteCopy } from "@/lib/decouvertes-copy";
+import { isService } from "@/lib/product-kind";
 import { marketplaceCopy } from "@/lib/marketplace-copy";
 import { OrderPaymentRecovery } from "@/components/order-status-poll";
 import { whatsappHref } from "@/lib/whatsapp";
@@ -146,7 +152,11 @@ export default async function MesAchatsPage({ searchParams }: {
   const allRows = (result.data ?? []) as unknown as OrderRow[];
   const hasNext = allRows.length > PURCHASE_PAGE_SIZE;
   const orders = allRows.slice(0, PURCHASE_PAGE_SIZE);
-  const reviewed = await getReviewedOrderIds(orders.filter((o) => purchaseIsConfirmed(o.status)).map((o) => o.id));
+  const [reviewed, suite] = await Promise.all([
+    getReviewedOrderIds(orders.filter((o) => purchaseIsConfirmed(o.status)).map((o) => o.id)),
+    apresAchat(orders, buyerId),
+  ]);
+  const decouverte = decouverteCopy(lang);
 
   const { data: recipients, error: recipientReadError } = orders.length
     ? await supabase.from("zabelie_order_recipients").select("order_id,full_name,phone,locality,note").in("order_id", orders.map(o => o.id))
@@ -278,6 +288,7 @@ export default async function MesAchatsPage({ searchParams }: {
         <ul className="mt-6 space-y-4">
           {orders.map((o) => {
             const confirmed = purchaseIsConfirmed(o.status);
+            const offre = confirmed && o.product ? suite?.racheter.get(o.product.id) : undefined;
             return <li key={o.id} className="rounded-xl border border-line bg-surface/60 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3 text-xs text-mist">
                 <span>{new Date(o.created_at).toLocaleDateString(lang === "ht" ? "fr-HT" : lang)} · <span className="numeric select-all">{o.order_ref || o.id}</span></span>
@@ -288,6 +299,12 @@ export default async function MesAchatsPage({ searchParams }: {
                   <p className="break-words font-semibold">{o.product?.title ?? t(lang, "purchases.product.unavailable")}</p>
                   <p className="numeric mt-2 text-sm text-mist">{formatHTG(o.amount_htg)}</p>
                   {o.product && <Link href={`/produit/${o.product.slug}#contacter-vendeur`} className="mt-2 inline-flex min-h-11 items-center text-sm underline">{t(lang, "purchases.product.open")}</Link>}
+                  {offre && <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <Link prefetch={false} href={`/produit/${encodeURIComponent(offre.slug)}`} className="bouton bouton-secondaire bouton-compact">
+                      {isService(offre.kind) ? decouverte.service : decouverte.repeat}
+                    </Link>
+                    <span className="text-sm text-mist">{decouverte.current} · <Prix montant={offre.priceHTG} /></span>
+                  </div>}
                   {zoneParCommande.has(o.id) && <ZoneCommande libelle={zoneParCommande.get(o.id)!} lang={lang}/>}
                   {recipientByOrder.has(o.id) && <RecipientDetails recipient={recipientByOrder.get(o.id)!} lang={lang}/>}
                   {recipientReadError && <p className="mt-2 text-xs text-mist">{t(lang, "recipient.unavailable")}</p>}
@@ -320,6 +337,7 @@ export default async function MesAchatsPage({ searchParams }: {
         <span className="text-sm text-mist">{t(lang, "purchases.page", { page: String(page) })}</span>
         {hasNext && <Link href={purchaseHref(view, page + 1)} className="inline-flex min-h-11 items-center underline">{t(lang, "purchases.next")}</Link>}
       </nav>}
+      {suite && <ProductOffers offers={suite.associes} copy={offerCopy(lang)} afterPurchase />}
     </Shell>
   );
 }

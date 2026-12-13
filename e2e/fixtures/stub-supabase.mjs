@@ -70,8 +70,8 @@ const PRODUCT = {
   category: "Pièces détachées auto",
   price_htg: 1500,
   sales_count: 0,
-  rating_count: 0,
-  rating_sum: 0,
+  rating_count: process.env.FLASH_FIXTURE === "true" ? 5 : 0,
+  rating_sum: process.env.FLASH_FIXTURE === "true" ? 22 : 0,
   seller_id: SELLER_ID,
   delivery_days: null,
   service_includes: null,
@@ -696,6 +696,44 @@ const server = createServer((req, res) => {
   // (comptage HEAD des commandes, comme le checkout). Les autres suites
   // gardent le prix normal.
   if (process.env.FLASH_FIXTURE === "true") {
+    const ouest = "10000000-0000-4000-8000-000000000001";
+    const delmas = "10000000-0000-4000-8000-000000000002";
+    if (url.pathname === "/rest/v1/zabelie_zones") return single([
+      { id: ouest, parent_id: null, level: "depatman", slug: "ouest", label_fr: "Ouest", label_kr: "Lwès" },
+      { id: delmas, parent_id: ouest, level: "komin", slug: "delmas", label_fr: "Delmas", label_kr: "Dèlma" },
+    ]);
+    if (url.pathname === "/rest/v1/rpc/zabelie_vande_nan_zon") return send(200, [{ id: SELLER_ID }]);
+    if (url.pathname === "/rest/v1/zabelie_boutik_visites" && eq(url, "seller_id") === SELLER_ID) {
+      return send(200, [{ jour: new Date(Date.now() - 86400000).toISOString().slice(0, 10), vues: 100 }]);
+    }
+    // Jeu local pour les écrans de découverte. Cinq ventes sur huit
+    // commandes, une seule fiche et deux réponses sur les cinq avis.
+    if (url.pathname === "/rest/v1/rpc/zabelie_avis_produit") {
+      return send(200, [5, 5, 3, 4, 5].map((rating, index) => ({
+        id: "avis-" + index, rating, comment: null, auteur: null,
+        created_at: new Date(Date.now() - (index + 1) * 86400000).toISOString(),
+        reponse_vendeur: index < 2 ? "Mèsi." : null,
+        reponse_le: index < 2 ? new Date(Date.now() - (index + 1) * 86400000 + 60000).toISOString() : null,
+      })));
+    }
+    const conversion = url.searchParams.get("select")?.includes("payments!payments_order_id_fkey(status)");
+    const ventesVitrine = eq(url, "products.seller_id") === SELLER_ID && url.searchParams.has("status");
+    if (url.pathname === "/rest/v1/orders" && req.method === "GET" && (conversion || ventesVitrine)) {
+      const vendeur = eq(url, "products.seller_id");
+      const parOffre = url.searchParams.get("product_id")?.includes(PRODUCT_ID);
+      if (conversion && (!(vendeur === SELLER_ID || parOffre) || eq(url, "payments.status") !== "confirmed" ||
+          eq(url, "products.seller.is_test") !== "false" || eq(url, "buyer.is_test") !== "false")) return send(400, {});
+      const actif = { is_test: false, suspended_at: null };
+      const lignes = Array.from({ length: vendeur && conversion ? 8 : 5 }, (_, index) => ({
+        product_id: PRODUCT_ID, buyer_id: "visiteur-test-" + index, buyer: actif,
+        products: { seller_id: SELLER_ID, title: PRODUCT.title, seller: actif },
+        zabelie_payment_is_live: true, amount_htg: 1500, status: index < 5 ? "paid" : "pending",
+        payments: index < 5 ? [{ status: "confirmed" }] : [],
+        created_at: new Date(Date.now() - (index + 1) * 3600000).toISOString(),
+      }));
+      res.setHeader("content-range", "0-" + (lignes.length - 1) + "/" + lignes.length);
+      return send(200, lignes);
+    }
     if (url.pathname === "/rest/v1/zabelie_flash_sales") {
       const now = Date.now();
       return single([{ id: "f1a5f1a5-0000-4000-8000-000000000001", product_id: PRODUCT_ID, prix_flash_htg: 1050, debut: new Date(now - 3600e3).toISOString(), fin: new Date(now + 3 * 3600e3).toISOString(), unites_max: 10 }]);

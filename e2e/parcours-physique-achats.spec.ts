@@ -26,6 +26,19 @@ async function connecte(page: Page, token: string) {
 }
 
 
+test("réachat : l’article est revérifié et le lien ouvre la fiche sans valider de commande", async ({ page }) => {
+  await connecte(page, "acheteur-commitment");
+  const achats: string[] = [];
+  page.on("request", r => { if (r.url().includes("/api/checkout")) achats.push(r.url()); });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/mes-achats");
+  const lien = page.getByRole("link", { name: "Acheter à nouveau" });
+  await expect(lien).toHaveAttribute("href", "/produit/filtre-huile-corolla");
+  await lien.click();
+  await expect(page).toHaveURL(/\/produit\/filtre-huile-corolla$/);
+  expect(achats).toEqual([]);
+});
+
 test("historique complet : aucun téléchargement ni avis sur les achats non confirmés", async ({ page }) => {
   await connecte(page, "historique-test");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -35,6 +48,7 @@ test("historique complet : aucun téléchargement ni avis sur les achats non con
   for (const title of ["Livre en attente", "Guide remboursé", "Objet en litige", "Article indisponible"]) {
     const row = rows.filter({ hasText: title });
     await expect(row).toBeVisible();
+    await expect(row.getByRole("link", { name: "Acheter à nouveau" })).toHaveCount(0);
     await expect(row.getByRole("button", { name: "Télécharger" })).toHaveCount(0);
     await expect(row.getByRole("button", { name: "Laisser un avis" })).toHaveCount(0);
   }

@@ -5,6 +5,7 @@ import { parseCatalogueSearch, catalogueHref, catalogueCanonical, catalogueIsWor
 import { CATALOGUE_UNIVERSES, universeHref } from "@/lib/catalogue-universes";
 import Link from "next/link";
 import { SiteNav } from "@/components/site-nav";
+import { apercus } from "@/lib/decouvertes";
 import { SiteFooter } from "@/components/site-footer";
 import { ProductCard } from "@/components/product-card";
 import { ChoixComparaison, ComparaisonCatalogue } from "@/components/comparaison-catalogue";
@@ -255,7 +256,7 @@ export default async function CataloguePage({
 
   return (
     <div className="bg-grain min-h-dvh editorial-page editorial-catalogue">
-      <SiteNav activeHref={universe ? universeHref(universe) : "/catalogue"} searchContext={{ query: q, filters: searchContext }} />
+      <SiteNav activeHref={universe ? universeHref(universe) : "/catalogue"} searchContext={{ query: q, filters: searchContext }} offres={apercus(products, discovery)} />
 
       <main id="main">
       <section className="mx-auto max-w-6xl px-5 max-sm:py-3!">

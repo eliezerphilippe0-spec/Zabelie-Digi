@@ -1,7 +1,7 @@
 import { getPublishedProducts, isSupabaseConfigured } from "@/lib/products";
 import { getPhysicalView } from "@/lib/products-physical";
 import { compteProximite, isTrackedStockKind } from "@/lib/product-kind";
-import { rankShoppingCandidates, shoppingTerms, type ShoppingCandidate, type ShoppingIntent } from "@/lib/shopping-ai";
+import { rankShoppingCandidates, termesAssistant, type ShoppingCandidate, type ShoppingIntent } from "@/lib/shopping-ai";
 import { proximiteDesVendeurs } from "@/lib/proximite-serveur";
 
 /**
@@ -14,7 +14,7 @@ import { proximiteDesVendeurs } from "@/lib/proximite-serveur";
  */
 export async function getShoppingRecommendations(intent: ShoppingIntent, sellerId?: string, zoneAcheteurId?: string | null) {
   if (!isSupabaseConfigured()) throw new Error("shopping_catalogue_unavailable");
-  const products = await getPublishedProducts({ searchTerms: [...new Set([...intent.query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(t => t.length > 2), ...shoppingTerms(intent.query)])].slice(0, 8), sellerId, kind: intent.kind ?? undefined });
+  const products = await getPublishedProducts({ searchTerms: termesAssistant(intent.query), sellerId, kind: intent.kind ?? undefined });
   // Bound stock reads. This is a shortlist, never a claim to compare all offers.
   const shortlist = products.slice(0, 24);
   const candidates = await Promise.all(shortlist.map(async (p): Promise<ShoppingCandidate> => {

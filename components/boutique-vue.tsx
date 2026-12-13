@@ -15,6 +15,9 @@ import { BadgeIdentite } from "@/components/badge-identite";
 import { headers } from "next/headers";
 import { compterVisite } from "@/lib/boutik-visites";
 import { EtatVide } from "@/components/etat-vide";
+import { signauxBoutique } from "@/lib/reputation-boutique";
+import { reputationLibelles } from "@/lib/reputation-libelles";
+import { ReputationBoutique } from "@/components/reputation-boutique";
 
 /**
  * LA VITRINE D'UN VENDEUR — une vue, deux adresses.
@@ -45,7 +48,10 @@ export async function BoutiqueVue({
     : [];
 
   const initials = creator.displayName.slice(0, 2).toUpperCase();
-  const pixels = await lirePixelsVendeur(creator.id);
+  const [pixels, signaux] = await Promise.all([
+    lirePixelsVendeur(creator.id),
+    signauxBoutique(creator.id, creator.products),
+  ]);
   // Badge « Identité vérifiée » (0138) : vide sur toute erreur, jamais inventé.
   const identiteVerifiee = (await identitesVerifiees([creator.id])).has(creator.id);
   // docs/75 §5.A (PR-Z2) : une vue comptée APRÈS la réponse, jamais bloquante.
@@ -55,6 +61,7 @@ export async function BoutiqueVue({
     <div className="bg-grain min-h-dvh">
       <SiteNav />
 
+      <main id="main">
       <section className="mx-auto max-w-6xl px-5 pb-8 pt-8 sm:pt-12" aria-labelledby="boutique-title">
         <div className="flex items-center gap-4 sm:gap-5">
           {creator.avatarUrl ? (
@@ -140,10 +147,15 @@ export async function BoutiqueVue({
             copiedLabel={t(lang, "share.copied")}
           />
         </div>
-        <Link href={`/assistant?vendeur=${encodeURIComponent(creator.id)}`} className="bouton bouton-secondaire mt-5">{SHOPPING_COPY[lang].sellerTitle}</Link>
+        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-1">
+          <Link href={`/assistant?vendeur=${encodeURIComponent(creator.id)}`} className="bouton bouton-secondaire">{SHOPPING_COPY[lang].sellerTitle}</Link>
+          <a href="#avis-boutique" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">
+            {reputationLibelles[lang].consulter}
+          </a>
+        </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-5 pb-16" aria-labelledby="boutique-offers">
+      <section className="mx-auto max-w-6xl px-5" aria-labelledby="boutique-offers">
         <h2 id="boutique-offers" className="mb-4 border-t border-line pt-6">{t(lang, "creator.offers")}</h2>
         {creator.products.length === 0 ? (
           <EtatVide titre={t(lang, "creator.empty")} />
@@ -171,6 +183,10 @@ export async function BoutiqueVue({
         )}
       </section>
 
+      <div className="mx-auto max-w-6xl px-5 pb-16">
+        <ReputationBoutique lang={lang} signaux={signaux} />
+      </div>
+      </main>
       {pixels && <SellerPixels ids={pixels} evenement={{ type: "page" }} labels={{ text: t(lang, "pixels.consent.text"), accept: t(lang, "pixels.consent.accept"), refuse: t(lang, "pixels.consent.refuse"), privacy: t(lang, "pixels.consent.privacy") }} />}
       <SiteFooter />
     </div>

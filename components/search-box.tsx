@@ -3,6 +3,9 @@
 import { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { Icone } from "@/components/icone";
+import { Prix } from "@/components/prix";
+import { suggerer, type Apercu } from "@/lib/decouvertes";
+import { cleMot } from "@/lib/recherche-synonymes";
 
 /**
  * Recherche avec suggestions de rayons — le seul résultat garanti à
@@ -28,6 +31,8 @@ export function SearchBox({
   placeholder,
   submitLabel,
   suggestionsLabel,
+  offres,
+  offresLabel,
   items,
   initialQuery = "",
   pending = false,
@@ -43,6 +48,8 @@ export function SearchBox({
   submitLabel: string;
   /** Titre du groupe de suggestions, ex. « Kategori yo ». */
   suggestionsLabel: string;
+  offres?: Apercu[];
+  offresLabel?: string;
   items: SearchSuggestion[];
   /** Variante en-tête (hauteur réduite). */
   compact?: boolean;
@@ -54,28 +61,37 @@ export function SearchBox({
   variant?: "default" | "header";
 }) {
   const [saisie, setSaisie] = useState(initialQuery);
+  const [ouvert, setOuvert] = useState(false);
   const groupeId = useId();
 
   const suggestions = useMemo(() => {
-    const q = saisie.trim().toLowerCase();
+    const q = cleMot(saisie);
     if (q.length < 2) return [];
-    // `includes` sur le libellé affiché : les accents comptent tels quels —
-    // un acheteur kreyòl tape « elektwonik » et le libellé kreyòl le porte.
-    return items.filter((i) => i.label.toLowerCase().includes(q)).slice(0, 6);
+    return items.filter((i) => cleMot(i.label).includes(q)).slice(0, 6);
   }, [saisie, items]);
+  const pistes = useMemo(() => ouvert && offres ? suggerer(saisie, offres) : [], [ouvert, saisie, offres]);
+  const visible = ouvert && !pending && (suggestions.length > 0 || pistes.length > 0);
 
   return (
-    <div className={`relative min-w-0 flex-1 ${variant === "header" ? "marketplace-header-search" : ""}`}>
+    <div className={`relative min-w-0 flex-1 ${variant === "header" ? "marketplace-header-search" : ""}`}
+      onKeyDown={e => {
+        if (e.key === "Escape" && visible) {
+          e.currentTarget.querySelector<HTMLInputElement>("input[name=q]")?.focus();
+          setOuvert(false);
+        }
+      }}
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOuvert(false); }}>
       <form action="/catalogue" aria-busy={pending} className="relative flex gap-2">
         {Object.entries(filters).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
         <input
           disabled={pending}
           name="q"
           value={saisie}
-          onChange={(e) => setSaisie(e.target.value)}
+          onFocus={() => setOuvert(true)}
+          onChange={(e) => { setSaisie(e.target.value); setOuvert(true); }}
           placeholder={placeholder}
           aria-label={placeholder}
-          aria-describedby={suggestions.length > 0 ? groupeId : undefined}
+          aria-controls={visible ? groupeId : undefined}
           className={`min-h-11 min-w-0 flex-1 rounded-xl border px-4 text-base focus:border-accent ${
             variant === "header"
               ? "border-transparent bg-surface text-cloud placeholder:text-mist pr-12"
@@ -114,20 +130,27 @@ export function SearchBox({
         )}
       </form>
 
-      {suggestions.length > 0 && (
+      {visible && (
         <nav
           id={groupeId}
-          aria-label={suggestionsLabel}
-          className="absolute inset-x-0 top-full z-(--z-drawer) mt-1 rounded-xl border border-line bg-surface p-2 shadow-lg"
+          aria-label={pistes.length ? offresLabel : suggestionsLabel}
+          className="absolute inset-x-0 top-full z-(--z-drawer) mt-1 max-h-[55dvh] overflow-y-auto rounded-xl border border-line bg-surface p-2 text-cloud shadow-lg"
         >
-          <p className="px-2 pb-1 text-xs uppercase tracking-wide text-mist">
+          {pistes.length > 0 && <p className="px-2 pb-1 text-xs font-semibold text-mist">{offresLabel}</p>}
+          {pistes.map(p => <Link key={p.href} href={p.href} prefetch={false}
+            className="flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 py-2 text-sm hover:bg-surface-neutral">
+            <span className="min-w-0 break-words">{p.title}<span className="block text-xs text-mist">{p.creator}</span></span>
+            <Prix montant={p.priceHTG} className="shrink-0" />
+          </Link>)}
+          {suggestions.length > 0 && <p className="px-2 pb-1 text-xs uppercase tracking-wide text-mist">
             {suggestionsLabel}
-          </p>
+          </p>}
           {suggestions.map((s) => (
             <Link
               key={s.href}
               href={s.href}
-              className="block rounded-lg px-2 py-2.5 text-sm text-cloud hover:bg-black/20"
+              prefetch={false}
+              className="flex min-h-11 items-center rounded-lg px-2 py-2.5 text-sm text-cloud hover:bg-surface-neutral"
             >
               {s.label}
             </Link>

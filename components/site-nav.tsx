@@ -7,6 +7,8 @@ import { PurgeBrouillonsCreation } from "@/components/purge-brouillons-creation"
 import { LangToggle } from "@/components/lang-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SearchBox, type SearchSuggestion } from "@/components/search-box";
+import type { Apercu } from "@/lib/decouvertes";
+import { decouverteCopy } from "@/lib/decouvertes-copy";
 import { MetricA } from "@/components/metric-a";
 import { getTopupAvailability } from "@/lib/topup-availability";
 import { HeaderShell } from "@/components/header-shell";
@@ -44,7 +46,7 @@ function suggestionsDepuisRayons(rayons: RayonMenu[]): SearchSuggestion[] {
  * Sur ordinateur, une seule ligne ; les rayons restent en dessous.
  * Au défilement, logo et rayons se replient, les réglages restent accessibles.
  */
-export async function SiteNav({ activeHref, searchContext, searchPending = false }: { searchPending?: boolean; activeHref?: string; searchContext?: { query?: string; filters: Record<string, string> } } = {}) {
+export async function SiteNav({ activeHref, searchContext, searchPending = false, offres }: { offres?: Apercu[]; searchPending?: boolean; activeHref?: string; searchContext?: { query?: string; filters: Record<string, string> } } = {}) {
   const [user, lang] = await Promise.all([getCurrentUser(), getLang()]);
   // Le menu vient de la BASE (`zabelie_categories`), jamais d'une liste écrite
   // en dur : les libellés sont traduits, les rayons vides sont marqués.
@@ -177,6 +179,8 @@ export async function SiteNav({ activeHref, searchContext, searchPending = false
             placeholder={t(lang, "catalog.search.ph")}
             submitLabel={t(lang, "catalog.search.btn")}
             suggestionsLabel={t(lang, "search.sugg")}
+            offres={offres}
+            offresLabel={decouverteCopy(lang).search}
             items={suggestionsDepuisRayons(rayons)}
           />
 

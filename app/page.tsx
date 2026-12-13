@@ -10,6 +10,9 @@ import { join } from "node:path";
 import { HomeFeatured } from "@/components/home-featured";
 import { HomeDestination } from "@/components/home-destination";
 import { HomeRecent } from "@/components/home-recent";
+import { apercus } from "@/lib/decouvertes";
+import { decouverteCopy } from "@/lib/decouvertes-copy";
+import { libellesAlertes } from "@/lib/alertes-achat-libelles";
 import { HOME_COPY } from "@/lib/home-copy";
 import { SHOPPING_COPY } from "@/lib/shopping-ai-copy";
 import { marketplaceCopy } from "@/lib/marketplace-copy";
@@ -170,6 +173,7 @@ export default async function HomePage() {
   const navigation = <HomeDestination zones={destinationsAccueil(zones, lang)}
     catalogue={t(lang, "hero.s1.cta")} labels={HOME_COPY[lang]} guide={guideHref(lang, "acheter-pour-un-proche")} />;
   const offline = marketplaceCopy(lang);
+  const decouverte = decouverteCopy(lang);
   const products = catalogue ?? [];
   const flash = await ventesFlashAccueil(products);
   const categories = [...new Set(products.map((p) => p.category).filter(Boolean))].slice(0, 6);
@@ -264,7 +268,7 @@ export default async function HomePage() {
   return (
     <div className="bg-grain home-discovery editorial-page">
       <script nonce={(await headers()).get("x-zabelie-nonce") ?? undefined} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-      <SiteNav />
+      <SiteNav offres={apercus(products, discovery)} />
 
       {/* `<main id="main">` : cible du lien d'évitement de l'en-tête, et le
           repère que Lighthouse réclamait (landmark-one-main) — l'accueil était
@@ -388,6 +392,10 @@ export default async function HomePage() {
         <section className="home-return mx-auto max-w-6xl px-5 pt-10 md:pt-12" aria-labelledby="home-return-title">
           <h2 id="home-return-title">{HOME_COPY[lang].return}</h2>
           <div className="home-shortcuts">
+            <Link href="/decouvertes" prefetch={false}>{decouverte.personal}<span aria-hidden="true">↗</span></Link>
+            <Link href="/decouvertes?vue=saison" prefetch={false}>{decouverte.season}<span aria-hidden="true">↗</span></Link>
+            <Link href="/decouvertes?vue=promos" prefetch={false}>{decouverte.deals}<span aria-hidden="true">↗</span></Link>
+            <Link href="/alertes-achat" prefetch={false}>{libellesAlertes(lang).titre}<span aria-hidden="true">↗</span></Link>
             <Link href="/favoris">{t(lang, "collections.favorites")}<span aria-hidden="true">↗</span></Link>
             <Link href="/boutiques-suivies">{t(lang, "collections.shops")}<span aria-hidden="true">↗</span></Link>
             <Link href="/mes-achats">{t(lang, "purchases.title")}<span aria-hidden="true">↗</span></Link>

@@ -4,7 +4,9 @@ import { SiteFooter } from "@/components/site-footer";
 import { CollectionToggle } from "@/components/collection-toggle";
 import { ProductCard } from "@/components/product-card";
 import { createClient } from "@/lib/supabase/server";
-import { getPublishedProducts, isSupabaseConfigured } from "@/lib/products";
+import { getPublishedProductsPage, isSupabaseConfigured } from "@/lib/products";
+import { AlertePrix } from "@/components/alerte-prix";
+import { libellesAlertes } from "@/lib/alertes-achat-libelles";
 import { COLLECTIONS, type CollectionKind } from "@/lib/collections";
 import { purchasePage } from "@/lib/purchase-center";
 import { getLang } from "@/lib/i18n-server";
@@ -19,9 +21,10 @@ export async function CollectionPage({ kind, pageParam }: { kind: CollectionKind
   const shell = (children: React.ReactNode) => <div className="bg-grain min-h-dvh"><SiteNav/><main id="main" className="mx-auto max-w-6xl px-5 py-14">
     <h1>{title}</h1>
     <p className="mt-3 text-sm text-mist">{t(lang, kind === "favorites" ? "collections.favorites.hint" : "collections.shops.hint")}</p>
-    <nav className="my-6 flex gap-4" aria-label={t(lang, "collections.title")}>
+    <nav className="my-6 flex flex-wrap gap-x-4" aria-label={t(lang, "collections.title")}>
       <Link href="/favoris" aria-current={kind === "favorites" ? "page" : undefined} className="inline-flex min-h-11 items-center underline">{t(lang, "collections.favorites")}</Link>
       <Link href="/boutiques-suivies" aria-current={kind === "shops" ? "page" : undefined} className="inline-flex min-h-11 items-center underline">{t(lang, "collections.shops")}</Link>
+      <Link href={kind === "shops" ? "/alertes-achat#boutiques" : "/alertes-achat"} className="inline-flex min-h-11 items-center underline">{libellesAlertes(lang).titre}</Link>
     </nav>{children}</main><SiteFooter/></div>;
   if (!isSupabaseConfigured()) return shell(<p>{t(lang, "collections.error")}</p>);
   const client = await createClient();
@@ -32,7 +35,7 @@ export async function CollectionPage({ kind, pageParam }: { kind: CollectionKind
   if (error) return shell(<p role="alert">{t(lang, "collections.error")}</p>);
   const rows = (data ?? []) as unknown as Record<string, string>[];
   const ids = rows.slice(0, 20).map(row => row[config.column]);
-  const products = kind === "favorites" && ids.length ? await getPublishedProducts({ productIds: ids }) : [];
+  const products = kind === "favorites" && ids.length ? (await getPublishedProductsPage({ productIds: ids })).items : [];
   const shops = kind === "shops" ? await Promise.all(ids.map(async id => {
     const { data, error } = await client.rpc("zabelie_boutik_public", { p_id: id, p_slug: null });
     return { id, data: error ? null : data as { display_name: string; bio: string | null } | null };
@@ -51,6 +54,7 @@ export async function CollectionPage({ kind, pageParam }: { kind: CollectionKind
             : shop ? <div><h2>{shop.display_name}</h2>{shop.bio && <p className="mt-2 line-clamp-3 text-sm text-mist">{shop.bio}</p>}<Link className="mt-3 inline-flex min-h-11 items-center underline" href={`/createur/${id}`}>{t(lang, "collections.shop.open")}</Link></div>
             : <p className="text-sm text-mist">{t(lang, "collections.unavailable")}</p>}
           <div className="mt-auto"><CollectionToggle id={id} kind={kind} initial authenticated labels={{ add: t(lang, kind === "favorites" ? "collections.favorite.add" : "collections.shop.add"), remove: t(lang, kind === "favorites" ? "collections.favorite.remove" : "collections.shop.remove"), error: t(lang, "collections.error") }}/></div>
+          {product && product.creatorId !== user.id && <AlertePrix compte={user.id} id={product.id} lang={lang} />}
         </li>;
       })}</ul>}
     <nav className="mt-6 flex justify-between gap-4" aria-label={t(lang, "purchases.pages")}>

@@ -16,6 +16,7 @@ import { DigitalOfferPreview } from "@/components/digital-offer-preview";
 import { getDigitalDetails } from "@/lib/digital-details-server";
 import { DIGITAL_DETAIL_FIELDS } from "@/lib/digital-details";
 import { CollectionAction } from "@/components/collection-action";
+import { AlertePrix } from "@/components/alerte-prix";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -28,6 +29,9 @@ import { listerMedias } from "@/lib/product-media";
 import { lireComparePrix, pourcentageRabais } from "@/lib/product-discount";
 import { GalerieProduit } from "@/components/galerie-produit";
 import { getProductReviews } from "@/lib/reviews";
+import { bilanAvis } from "@/lib/reputation-boutique";
+import { reputationLibelles } from "@/lib/reputation-libelles";
+import { AvisRecents } from "@/components/reputation-boutique";
 import { identitesVerifiees } from "@/lib/identite-verifiee";
 import { BadgeIdentite } from "@/components/badge-identite";
 import { ReponseAvisForm } from "@/components/reponse-avis-form";
@@ -516,6 +520,12 @@ export default async function ProductPage({
             {identiteVerifiee && (
               <BadgeIdentite label={t(lang, "seller.identite.badge")} aide={t(lang, "seller.identite.aide")} />
             )}
+            {product.creatorId && (
+              <Link prefetch={false} href={`/createur/${product.creatorId}#avis-boutique`}
+                className="inline-flex min-h-11 items-center underline underline-offset-4">
+                {reputationLibelles[lang].consulter}
+              </Link>
+            )}
           </div>
           <p className="mt-3 whitespace-pre-line text-base leading-7 text-mist">{product.blurb}</p>
 
@@ -869,6 +879,7 @@ export default async function ProductPage({
           )}
 
           <div className="mt-6"><CollectionAction kind="favorites" id={product.id} lang={lang}/></div>
+          {!estVendeur && <AlertePrix compte={visiteur?.id} id={product.id} lang={lang} />}
           <div className="mt-6">
             <ShareButtons
               path={`/produit/${product.slug}`}
@@ -883,7 +894,7 @@ export default async function ProductPage({
 
       {/* Avis vérifiés */}
       {reviews.length > 0 && (
-        <section className="mx-auto max-w-6xl px-5 pb-16">
+        <section id="avis-produit" className="mx-auto max-w-6xl scroll-mt-44 px-5 pb-16">
           <h2>
             {t(lang, "product.reviews")}
           </h2>
@@ -896,6 +907,7 @@ export default async function ProductPage({
           <p className="mt-1 text-sm text-mist">
             {t(lang, "product.reviews.note")}
           </p>
+          <AvisRecents lang={lang} bilan={bilanAvis(reviews)} />
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
             {reviews.map((r) => (
               <li
@@ -907,17 +919,17 @@ export default async function ProductPage({
                   <Stars value={r.rating} />
                 </div>
                 {r.comment && (
-                  <p className="mt-2 text-sm text-mist">{r.comment}</p>
+                  <p className="mt-2 whitespace-pre-line break-words text-sm text-mist">{r.comment}</p>
                 )}
                 <p className="mt-2 text-xs text-mist">
-                  {new Date(r.createdAt).toLocaleDateString("fr-HT")} ·{" "}
+                  {new Date(r.createdAt).toLocaleDateString(lang === "ht" ? "fr-HT" : lang, { timeZone: "America/Port-au-Prince" })} ·{" "}
                   {t(lang, "product.verified")}
                 </p>
                 {r.reponse ? (
                   <div className="mt-3 border-l border-line pl-3">
                     <p className="text-xs font-semibold text-cloud">{t(lang, "review.reponse.titre")}</p>
                     <p className="mt-1 whitespace-pre-line break-words text-sm text-mist">{r.reponse.texte}</p>
-                    <p className="mt-1 text-xs text-mist">{new Date(r.reponse.le).toLocaleDateString("fr-HT")}</p>
+                    <p className="mt-1 text-xs text-mist">{new Date(r.reponse.le).toLocaleDateString(lang === "ht" ? "fr-HT" : lang, { timeZone: "America/Port-au-Prince" })}</p>
                   </div>
                 ) : (
                   estVendeur && (
