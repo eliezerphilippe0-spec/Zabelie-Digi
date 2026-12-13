@@ -15,6 +15,8 @@ import { lireZoneAcheteur } from "@/lib/zone-acheteur-serveur";
 import { paramsCatalogue, texteLieu } from "@/lib/zone-acheteur";
 import { maZoneLabels } from "@/lib/ma-zone-labels";
 import { MaZone } from "@/components/ma-zone";
+import { readSellerPricing } from "@/lib/seller-pricing-server";
+import { createClient as pricingClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 /** Titre d'onglet propre : la page portait celui de l'accueil (audit du 2026-10-29). */
@@ -31,19 +33,26 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
   const seller = sellerId ? await getCreator(sellerId) : null;
   if (sellerId && !seller) notFound();
   /* La zone que l'acheteur a mémorisée (cookie `zabelie_zone`, docs/77 §11) : sa localité est alors préremplie — visible et modifiable. */
-  const zones = isSupabaseConfigured() ? await getZonesActives() : [];
+  const [zones, discovery] = await Promise.all([
+    isSupabaseConfigured() ? getZonesActives() : [],
+    isSupabaseConfigured() ? readSellerPricing(await pricingClient()).then(Boolean) : false,
+  ]);
+  const communes = [...new Set(zones.filter((z) => z.level === "komin").map((z) => libelleZone(z, lang)))].sort();
   const maZone = zones.length ? await lireZoneAcheteur(zones) : null;
   return <div className="bg-grain min-h-dvh">
     <SiteNav />
-    <main id="main" className="mx-auto max-w-6xl px-5 py-10">
+    <main id="main" className="mx-auto max-w-6xl px-5 py-6 sm:py-10">
       <h1>{seller ? labels.sellerTitle : labels.title}</h1>
       {seller ? <p className="mt-3 font-semibold text-accent">{seller.displayName}</p> : null}
-      <p className="mb-8 mt-4 max-w-prose text-mist">{labels.intro}</p>
-      {zones.length ? <div className="mb-8"><MaZone labels={maZoneLabels(lang)}
+      <p className="mt-3 mb-5 max-w-prose text-mist">{labels.intro}</p>
+      {zones.length ? <div className="mb-4"><MaZone labels={maZoneLabels(lang)}
         zones={zones.map(z => ({ id: z.id, parent_id: z.parent_id, level: z.level, label: libelleZone(z, lang) }))}
         courante={maZone ? { id: maZone.id, label: libelleZone(maZone, lang) } : null}
         hrefCatalogue={maZone ? `/catalogue?${paramsCatalogue(zones, maZone)}` : undefined} /></div> : null}
-      <ShoppingAssistant key={maZone?.id ?? "aucune"} defaultLocation={maZone ? texteLieu(zones, maZone, lang) : ""} lang={lang} labels={labels} sellerId={sellerId} kindOptions={PRODUCT_KINDS.flatMap(value => { const key = cardKindLabelKey(value); return key ? [{ value, label: t(lang, key) }] : []; })} conversational={Boolean(aiProviderDisponible())} />
+      <ShoppingAssistant key={maZone?.id ?? "aucune"} defaultLocation={maZone ? texteLieu(zones, maZone, lang) : ""}
+        communes={communes} discovery={discovery} lang={lang} labels={labels} sellerId={sellerId}
+        kindOptions={PRODUCT_KINDS.flatMap(value => { const key = cardKindLabelKey(value); return key ? [{ value, label: t(lang, key) }] : []; })}
+        conversational={Boolean(aiProviderDisponible())} />
     </main>
     <SiteFooter />
   </div>;

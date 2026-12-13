@@ -7,12 +7,15 @@ import { PurgeBrouillonsCreation } from "@/components/purge-brouillons-creation"
 import { LangToggle } from "@/components/lang-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SearchBox, type SearchSuggestion } from "@/components/search-box";
+import type { Apercu } from "@/lib/decouvertes";
+import { decouverteCopy } from "@/lib/decouvertes-copy";
 import { MetricA } from "@/components/metric-a";
 import { getTopupAvailability } from "@/lib/topup-availability";
 import { HeaderShell } from "@/components/header-shell";
 import { CategoryChips } from "@/components/category-chips";
 import { AccountMenu, MENU_LINK } from "@/components/account-menu";
 import { BarreNavigation } from "@/components/barre-navigation";
+import { CompteurPanierVisiteur } from "@/components/compteur-panier-visiteur";
 import { Icone } from "@/components/icone";
 import { getMenuRayons, type RayonMenu } from "@/lib/taxonomy";
 import { whatsappHref } from "@/lib/whatsapp";
@@ -43,7 +46,7 @@ function suggestionsDepuisRayons(rayons: RayonMenu[]): SearchSuggestion[] {
  * Sur ordinateur, une seule ligne ; les rayons restent en dessous.
  * Au défilement, logo et rayons se replient, les réglages restent accessibles.
  */
-export async function SiteNav({ activeHref, searchContext, searchPending = false }: { searchPending?: boolean; activeHref?: string; searchContext?: { query?: string; filters: Record<string, string> } } = {}) {
+export async function SiteNav({ activeHref, searchContext, searchPending = false, offres }: { offres?: Apercu[]; searchPending?: boolean; activeHref?: string; searchContext?: { query?: string; filters: Record<string, string> } } = {}) {
   const [user, lang] = await Promise.all([getCurrentUser(), getLang()]);
   // Le menu vient de la BASE (`zabelie_categories`), jamais d'une liste écrite
   // en dur : les libellés sont traduits, les rayons vides sont marqués.
@@ -176,6 +179,8 @@ export async function SiteNav({ activeHref, searchContext, searchPending = false
             placeholder={t(lang, "catalog.search.ph")}
             submitLabel={t(lang, "catalog.search.btn")}
             suggestionsLabel={t(lang, "search.sugg")}
+            offres={offres}
+            offresLabel={decouverteCopy(lang).search}
             items={suggestionsDepuisRayons(rayons)}
           />
 
@@ -209,6 +214,7 @@ export async function SiteNav({ activeHref, searchContext, searchPending = false
                 <circle cx="17" cy="19" r="1.4" />
               </Icone>
               <span className="sr-only text-sm font-semibold lg:not-sr-only">{t(lang, "cart.title")}</span>
+              {!user && <CompteurPanierVisiteur />}
               {articlesPanier !== null && articlesPanier > 0 && (
                 <span className="numeric absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-xs font-extrabold text-on-brand">
                   {articlesPanier}
@@ -250,6 +256,7 @@ export async function SiteNav({ activeHref, searchContext, searchPending = false
         panier: t(lang, "nav.bar.cart"),
       }}
       articlesPanier={articlesPanier}
+      visiteur={!user}
       compte={<AccountMenu label={t(lang, "nav.bar.account")} variante="barre">{liensCompte}</AccountMenu>}
     />
     </>

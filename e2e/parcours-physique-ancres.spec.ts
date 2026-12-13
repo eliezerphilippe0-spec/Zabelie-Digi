@@ -37,6 +37,9 @@ async function connecte(page: Page) {
 
 /** Position de la cible une fois le défilement (glissé) et le pli terminés. */
 async function arrivee(page: Page, id: string) {
+  // L’adresse peut déjà contenir le fragment pendant que Next affiche
+  // encore la page de chargement. Attendre le contenu avant de le mesurer.
+  await page.locator("#" + id).waitFor({ state: "visible" });
   let precedente = "";
   let identiques = 0;
   for (let i = 0; i < 100 && identiques < 5; i++) {

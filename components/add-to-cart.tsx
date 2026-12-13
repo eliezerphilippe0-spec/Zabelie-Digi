@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { appelSession } from "@/lib/appel-session";
 import { poserIntentionPanier, reprendreIntentionPanier } from "@/lib/intention-panier";
 import { stockageSession } from "@/lib/rechargement-chunk";
+import { modifierPanierVisiteur } from "@/lib/panier-visiteur";
 import { Icone } from "@/components/icone";
 
 /**
@@ -19,10 +20,9 @@ import { Icone } from "@/components/icone";
  * n'achète pas chez lui. Un bouton client qui écrirait en base ferait
  * confiance au navigateur pour dire qui il est.
  *
- * `connecte` (fourni par la fiche, qui lit la session côté serveur) active la
- * reprise après connexion (`lib/intention-panier.ts`) : le clic d'un visiteur
- * non connecté est noté avant la redirection, puis rejoué une fois à son
- * retour connecté. Absent (assistant, feuille d'essayage), rien ne change.
+ * Sur la fiche anonyme, le clic ajoute une référence à la sélection de
+ * l'onglet. Si le navigateur refuse l'écriture, on garde le chemin de secours
+ * via la connexion. Assistant et essayage conservent leur chemin serveur.
  */
 export function AddToCart({
   productId,
@@ -47,6 +47,10 @@ export function AddToCart({
   async function ajouter(reprise = false) {
     setEtat("envoi");
     setMsg(null);
+    if (connecte === false && !reprise && modifierPanierVisiteur(stockageSession(), productId, "ajout")) {
+      setEtat("ajoute");
+      return;
+    }
     // Même porte que le bouton d'achat (`lib/appel-session.ts`). Le chemin de
     // retour vient de `iciMeme()`, qui garde la query : l'ancienne version
     // lisait `window.location.pathname` seul et ramenait `/catalogue?cat=Beauté`
@@ -94,7 +98,7 @@ export function AddToCart({
         {/* La coche ARRIVE (brief §3.3) : `reveal-mark`, une pulsation d'échelle
             en --motion-slow sur les tokens du thème, rien sous reduced-motion.
             SVG plutôt que le glyphe ✓, dont le dessin dépend de la police. */}
-        <p className="reveal-mark inline-flex items-center gap-1.5 text-sm font-semibold text-success-text">
+        <p role="status" className="reveal-mark inline-flex items-center gap-1.5 text-sm font-semibold text-success-text">
           <Icone taille={16}><path d="M5 12.5l4.5 4.5L19 7" /></Icone>
           {labels.added}
         </p>

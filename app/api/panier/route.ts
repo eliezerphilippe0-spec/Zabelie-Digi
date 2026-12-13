@@ -30,14 +30,20 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Connexion requise" }, { status: 401 });
   }
 
-  let body: { productId?: string };
+  let body: { productId?: string; compteAttendu?: string };
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: "JSON invalide" }, { status: 400 });
   }
-  if (!body.productId) {
+  if (!body?.productId) {
     return NextResponse.json({ error: "productId requis" }, { status: 400 });
+  }
+
+  // Une connexion dans un autre onglet peut changer le compte en cours de
+  // reprise. Cette garde peut seulement refuser, jamais choisir l'acheteur.
+  if (body.compteAttendu !== undefined && body.compteAttendu !== user.id) {
+    return NextResponse.json({ code: "cart_session_changed" }, { status: 409 });
   }
 
   const { error } = await supabase.rpc("zabelie_cart_add", {

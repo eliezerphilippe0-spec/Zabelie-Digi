@@ -9,12 +9,14 @@ import { RememberPublicListing } from "@/components/offline-marketplace";
 import { ProductCommitmentDetails } from "@/components/product-commitment-details";
 import { getProductCommitments } from "@/lib/product-commitments-server";
 import { marketplaceCopy } from "@/lib/marketplace-copy";
+import { presentationFiche } from "@/lib/fiche-acheteur";
 import { headers } from "next/headers";
 import { getPublicDigitalRelease } from "@/lib/digital-studio-server";
 import { DigitalOfferPreview } from "@/components/digital-offer-preview";
 import { getDigitalDetails } from "@/lib/digital-details-server";
 import { DIGITAL_DETAIL_FIELDS } from "@/lib/digital-details";
 import { CollectionAction } from "@/components/collection-action";
+import { AlertePrix } from "@/components/alerte-prix";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -27,6 +29,9 @@ import { listerMedias } from "@/lib/product-media";
 import { lireComparePrix, pourcentageRabais } from "@/lib/product-discount";
 import { GalerieProduit } from "@/components/galerie-produit";
 import { getProductReviews } from "@/lib/reviews";
+import { bilanAvis } from "@/lib/reputation-boutique";
+import { reputationLibelles } from "@/lib/reputation-libelles";
+import { AvisRecents } from "@/components/reputation-boutique";
 import { identitesVerifiees } from "@/lib/identite-verifiee";
 import { BadgeIdentite } from "@/components/badge-identite";
 import { ReponseAvisForm } from "@/components/reponse-avis-form";
@@ -220,7 +225,7 @@ function usdHint(priceHTG: number): string | null {
 
 function Stars({ value }: { value: number }) {
   return (
-    <span aria-label={`${value} sur 5`} className="text-accent">
+    <span role="img" aria-label={`${value}/5`} className="text-accent">
       {"★".repeat(Math.round(value))}
       <span className="text-mist">{"★".repeat(5 - Math.round(value))}</span>
     </span>
@@ -305,18 +310,19 @@ export default async function ProductPage({
   const connexionVendeur = `/connexion?next=${encodeURIComponent(`/produit/${product.slug}#contacter-vendeur`)}`;
 
   const commitmentApplicable = pickByKind(product.kind, { file: false, service: true, physical: true });
-  /* Délai d'un service, UNE seule formulation pour le badge ⏱️ et pour
-   * « Livraison et disponibilité » (repli quand aucun engagement n'est saisi).
-   * `!= null` et non truthy : 0 (« le jour même ») est une valeur, pas un
-   * manque — le test truthy le masquait. */
+  const commitments = commitmentApplicable ? await getProductCommitments([product.id]) : null;
+  const engagement = commitments?.get(product.id);
+  const fiche = presentationFiche(lang, product.kind, engagement, aucunRail);
+  // Si les deux délais divergent, ne montrer que l'engagement dans le détail.
+  // Le jour même (0) est bien un délai déclaré.
+  const delaiDivergent = engagement?.delivery_days != null && engagement.delivery_days !== product.deliveryDays;
   const delaiFiche = isService(product.kind, product.id) && product.deliveryDays != null
-    ? (product.deliveryDays === 0
+    ? (delaiDivergent ? null : product.deliveryDays === 0
         ? t(lang, "product.delivery.sameday")
         : tn(lang, product.deliveryDays, "product.delivery.days.one", "product.delivery.days", {
             days: String(product.deliveryDays),
           }))
     : null;
-  const commitments = commitmentApplicable ? await getProductCommitments([product.id]) : null;
   const trustLabels = marketplaceCopy(lang);
   /* Zone de remise (0161) : seulement pour un objet physique, jamais bloquante —
    * `null` (aucune commune ouverte, lecture en échec) supprime le sélecteur et le
@@ -372,14 +378,17 @@ export default async function ProductPage({
       <SiteNav />
 
       <main id="main">
-      <section className="mx-auto grid max-w-6xl gap-10 px-5 pb-16 pt-12 lg:grid-cols-2">
+      <section className="mx-auto grid max-w-6xl gap-4 px-5 pb-16 pt-2 lg:grid-cols-2 lg:gap-x-10 lg:pt-5">
+        <Link href="/catalogue" className="inline-flex min-h-11 items-center justify-self-start text-sm text-mist hover:text-cloud lg:col-span-2">
+          {t(lang, "product.back")}
+        </Link>
         {/* Visuel — la photo du vendeur si elle existe, sinon le dégradé.
             `cover_url` existait depuis 0001 et l'upload depuis 0039, mais
             aucune surface ne la lisait : le vendeur téléversait une photo
             qu'aucun acheteur ne voyait. Sur une marketplace, la photo EST le
             produit. Redimensionnée au CDN Supabase (lib/product-image), pas
             au rendu : aucun quota Vercel, ~40 Ko au lieu de 5 Mo. */}
-        <div>
+        <div className="min-w-0">
           {coverUrlAt(product.coverUrl, COVER_WIDTHS.detail) || medias.length > 0 ? (
             /* V-1A (docs/35) : la galerie RÉELLE — l'inverse exact des
                vignettes factices retirées par BL-119. Sans 0073 appliquée,
@@ -400,15 +409,8 @@ export default async function ProductPage({
         </div>
 
         {/* Infos + achat */}
-        <div className="flex flex-col">
-          <Link
-            href="/catalogue"
-            className="inline-flex min-h-11 items-center text-sm text-mist hover:text-cloud"
-          >
-            {t(lang, "product.back")}
-          </Link>
-
-          <div className="mt-4 flex items-center gap-2">
+        <div className="flex min-w-0 flex-col break-words">
+          <div className="flex flex-wrap items-center gap-2">
             {kindKey && (
               <span className="etiquette etiquette-neutre">
                 {t(lang, kindKey)}
@@ -498,11 +500,32 @@ export default async function ProductPage({
               {product.ratingAvg !== null && product.sales > 0 && " · "}
               {product.sales > 0 && (
                 <>
-                  {product.sales} {t(lang, "product.sales")}
+                  {product.sales} {tn(lang, product.sales, "product.sales.one", "product.sales")}
                 </>
               )}
             </p>
           )}
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-mist">
+            {product.creatorId ? (
+              <Link
+                href={`/createur/${product.creatorId}`}
+                className="inline-flex min-h-11 min-w-0 items-center text-cloud underline underline-offset-4"
+              >
+                {t(lang, "product.by")} {product.creator}
+              </Link>
+            ) : (
+              <span>{t(lang, "product.by")} {product.creator}</span>
+            )}
+            {identiteVerifiee && (
+              <BadgeIdentite label={t(lang, "seller.identite.badge")} aide={t(lang, "seller.identite.aide")} />
+            )}
+            {product.creatorId && (
+              <Link prefetch={false} href={`/createur/${product.creatorId}#avis-boutique`}
+                className="inline-flex min-h-11 items-center underline underline-offset-4">
+                {reputationLibelles[lang].consulter}
+              </Link>
+            )}
           </div>
           <p className="mt-3 whitespace-pre-line text-base leading-7 text-mist">{product.blurb}</p>
 
@@ -521,33 +544,6 @@ export default async function ProductPage({
               </ul>
             </div>
           )}
-
-          <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-mist">
-            {product.creatorId ? (
-              <Link
-                href={`/createur/${product.creatorId}`}
-                className="-my-3 inline-flex min-h-11 items-center hover:text-cloud"
-              >
-                {t(lang, "product.by")} {product.creator}
-              </Link>
-            ) : (
-              <span>{t(lang, "product.by")} {product.creator}</span>
-            )}
-            {identiteVerifiee && (
-              <BadgeIdentite label={t(lang, "seller.identite.badge")} aide={t(lang, "seller.identite.aide")} />
-            )}
-            {product.ratingAvg !== null && (
-              <span>
-                <Stars value={product.ratingAvg} /> {product.ratingAvg} (
-                {product.ratingCount} {tn(lang, product.ratingCount, "product.reviews.badge.one", "product.reviews.badge")})
-              </span>
-            )}
-            {product.sales > 0 && (
-              <span>
-                {product.sales} {t(lang, "product.sales")}
-              </span>
-            )}
-          </div>
 
           {/* Compatibilité véhicule — décisif sur une pièce détachée :
               l'acheteur a déjà payé quand il découvre l'erreur de référence.
@@ -577,9 +573,9 @@ export default async function ProductPage({
             </div>
           )}
 
-          <div id="acheter" className="mt-8 scroll-mt-44 rounded-xl border border-line bg-surface/60 p-6">
+          <div id="acheter" className="mt-5 scroll-mt-44 rounded-xl border border-line bg-surface/60 p-3 sm:p-5">
             {pickByKind(product.kind, { file: false, service: false, physical: true }, product.id) && (
-              <section aria-labelledby="remise-avant-achat" className="mt-5 rounded-xl border border-line bg-ink/40 p-4">
+              <section aria-labelledby="remise-avant-achat" className="px-1 pt-1">
                 <h2 id="remise-avant-achat" className="titre-bloc">{t(lang, "product.handover.title")}</h2>
                 <ul className="mt-2 list-disc space-y-1 pl-4 text-sm text-mist">
                   <li>{t(lang, "product.handover.place")}</li>
@@ -593,15 +589,22 @@ export default async function ProductPage({
                   </p>
                 )}
                 <p className="mt-3 text-xs text-mist">{t(lang, "product.handover.note")}</p>
-                {product.creatorId && !estVendeur && (
-                  <Link href={visiteur ? "#contacter-vendeur" : connexionVendeur}
-                    className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-cloud underline">
-                    {t(lang, "product.handover.contact")}
-                  </Link>
-                )}
+                <div className="mt-2 flex flex-wrap gap-x-5 text-sm">
+                  {product.creatorId && !estVendeur && (
+                    <Link href={visiteur ? "#contacter-vendeur" : connexionVendeur}
+                      className="inline-flex min-h-11 items-center font-semibold text-cloud underline">
+                      {t(lang, "product.handover.contact")}
+                    </Link>
+                  )}
+                  {fiche.guide && <Link href={fiche.guide.href} className="inline-flex min-h-11 items-center underline">
+                    {fiche.guide.title}
+                  </Link>}
+                </div>
               </section>
             )}
-            {commitmentApplicable && <ProductCommitmentDetails value={commitments?.get(product.id)} labels={trustLabels} locale={lang === "ht" ? "fr-HT" : lang}
+            {commitmentApplicable && <ProductCommitmentDetails value={commitments?.get(product.id)} labels={fiche.labels} locale={lang === "ht" ? "fr-HT" : lang}
+              sameDay={t(lang, "product.delivery.sameday")}
+              canContact={Boolean(product.creatorId && !estVendeur && isService(product.kind))}
               listedDelay={delaiFiche} href={visiteur ? "#contacter-vendeur" : connexionVendeur}/>}
             <div className="mt-5">
               {aucunRail ? <MessageErreur>{t(lang, "availability.payment.closed")}</MessageErreur> : (
@@ -718,10 +721,10 @@ export default async function ProductPage({
             </div>
             {/* Réassurance générale APRÈS le bouton (V-28 A20) : la remise, qu'il
                 faut lire avant de payer, reste au-dessus. */}
-            <section className="mt-5 rounded-xl border border-line p-4" aria-labelledby="achat-confiance">
-              <h2 id="achat-confiance" className="titre-bloc">{supportCopy(lang).trustTitle}</h2>
-              <p className="mt-2 text-sm text-mist">{supportCopy(lang).trustLocal}</p>
-              {commitmentApplicable && commitments?.get(product.id)?.fees !== "included" && <p className="mt-2 text-sm text-mist">{supportCopy(lang).trustFees}</p>}
+            <section className="mt-5 border-t border-line pt-4" aria-labelledby="achat-confiance">
+              <h2 id="achat-confiance" className="titre-bloc">{aucunRail ? t(lang, "product.protection") : supportCopy(lang).trustTitle}</h2>
+              {!aucunRail && <p className="mt-2 text-sm text-mist">{supportCopy(lang).trustLocal}</p>}
+              {fiche.mentionFrais && <p className="mt-2 text-sm text-mist">{supportCopy(lang).trustFees}</p>}
               <Link href="/aide#probleme" className="mt-2 inline-flex min-h-11 items-center text-sm underline">{supportCopy(lang).trustReturn}</Link>
             </section>
             {/* Mention de livraison — dépend du type. Elle était affichée
@@ -729,7 +732,7 @@ export default async function ProductPage({
                 confirmation du paiement »), y compris sur un produit
                 physique. Sur un produit physique, elle attribue explicitement
                 l'information au vendeur : Zabelie ne livre pas. */}
-            {delivery && (
+            {fiche.afficherMention && delivery && (
               <p className="mt-3 text-center text-sm text-mist">
                 {t(lang, delivery.key, delivery.params)}
               </p>
@@ -813,8 +816,11 @@ export default async function ProductPage({
             </>}
             {(!digital?.formats || !digital?.compatibility || !digital?.license) && <p className="mt-3 text-sm text-mist">{t(lang, "digital.check")}</p>}
             <p className="mt-3 text-sm text-mist">{t(lang, "digital.access")}</p>
+            {fiche.guide && <Link href={fiche.guide.href} className="mt-2 inline-flex min-h-11 items-center text-sm underline">
+              {fiche.guide.title}
+            </Link>}
           </section>}
-          {isDownloadable(product.kind) && (
+          {!aucunRail && isDownloadable(product.kind) && (
             <a href="#acheter" className="bouton bouton-secondaire mt-4">
               {t(lang, "product.cta.bottom", { price: formatHTG(flash ? flash.prixFlashHtg : product.priceHTG) })}
             </a>
@@ -832,7 +838,9 @@ export default async function ProductPage({
                 mention de livraison sous le prix dit déjà ce que le vendeur
                 déclare, et rien d'autre n'est vrai — Zabelie ne livre pas.
                 Aucune seconde formulation inventée ici. */}
-            {deliveryBulletKey && <li>{t(lang, deliveryBulletKey)}</li>}
+            {deliveryBulletKey && (isService(product.kind) ? product.creatorId && !estVendeur : !aucunRail) && (
+              <li>{t(lang, deliveryBulletKey)}</li>
+            )}
             <li>{t(lang, "product.verifiedOnly")}</li>
           </ul>
 
@@ -871,6 +879,7 @@ export default async function ProductPage({
           )}
 
           <div className="mt-6"><CollectionAction kind="favorites" id={product.id} lang={lang}/></div>
+          {!estVendeur && <AlertePrix compte={visiteur?.id} id={product.id} lang={lang} />}
           <div className="mt-6">
             <ShareButtons
               path={`/produit/${product.slug}`}
@@ -885,13 +894,20 @@ export default async function ProductPage({
 
       {/* Avis vérifiés */}
       {reviews.length > 0 && (
-        <section className="mx-auto max-w-6xl px-5 pb-16">
+        <section id="avis-produit" className="mx-auto max-w-6xl scroll-mt-44 px-5 pb-16">
           <h2>
-            {t(lang, "product.reviews")} ({reviews.length})
+            {t(lang, "product.reviews")}
           </h2>
+          {product.ratingAvg !== null && (
+            <p className="mt-2 text-sm">
+              <Stars value={product.ratingAvg} /> {product.ratingAvg} (
+              {product.ratingCount} {tn(lang, product.ratingCount, "product.reviews.badge.one", "product.reviews.badge")})
+            </p>
+          )}
           <p className="mt-1 text-sm text-mist">
             {t(lang, "product.reviews.note")}
           </p>
+          <AvisRecents lang={lang} bilan={bilanAvis(reviews)} />
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
             {reviews.map((r) => (
               <li
@@ -903,17 +919,17 @@ export default async function ProductPage({
                   <Stars value={r.rating} />
                 </div>
                 {r.comment && (
-                  <p className="mt-2 text-sm text-mist">{r.comment}</p>
+                  <p className="mt-2 whitespace-pre-line break-words text-sm text-mist">{r.comment}</p>
                 )}
                 <p className="mt-2 text-xs text-mist">
-                  {new Date(r.createdAt).toLocaleDateString("fr-HT")} ·{" "}
+                  {new Date(r.createdAt).toLocaleDateString(lang === "ht" ? "fr-HT" : lang, { timeZone: "America/Port-au-Prince" })} ·{" "}
                   {t(lang, "product.verified")}
                 </p>
                 {r.reponse ? (
                   <div className="mt-3 border-l border-line pl-3">
                     <p className="text-xs font-semibold text-cloud">{t(lang, "review.reponse.titre")}</p>
                     <p className="mt-1 whitespace-pre-line break-words text-sm text-mist">{r.reponse.texte}</p>
-                    <p className="mt-1 text-xs text-mist">{new Date(r.reponse.le).toLocaleDateString("fr-HT")}</p>
+                    <p className="mt-1 text-xs text-mist">{new Date(r.reponse.le).toLocaleDateString(lang === "ht" ? "fr-HT" : lang, { timeZone: "America/Port-au-Prince" })}</p>
                   </div>
                 ) : (
                   estVendeur && (
@@ -939,6 +955,7 @@ export default async function ProductPage({
           {/* CTA bas de page : le lecteur convaincu par les
               avis ne doit pas remonter chercher le bouton. Ancre, pas un
               second checkout — un seul point d'achat, zéro état dupliqué. */}
+          {!aucunRail && (
           <div className="mt-8 text-center">
             <a
               href="#acheter"
@@ -950,6 +967,7 @@ export default async function ProductPage({
               {t(lang, "product.cta.bottom", { price: formatHTG(flash ? flash.prixFlashHtg : product.priceHTG) })}
             </a>
           </div>
+          )}
         </section>
       )}
 

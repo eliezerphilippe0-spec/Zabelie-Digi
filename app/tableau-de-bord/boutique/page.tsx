@@ -16,6 +16,8 @@ import { createClient } from "@/lib/supabase/server";
 import { commandesPour100Vues, jourHaiti, totalVues } from "@/lib/boutik-visites-calcul";
 import { LIMITE_VENTES_LUES, STATUTS_VENTE_REELLE, estVenteReelle, type LigneVente } from "@/lib/vendeur-clients";
 import { LOCALE_DATE } from "@/lib/facturation-copy";
+import { conversionBoutique } from "@/lib/indicateurs-marche-serveur";
+import { decouverteCopy } from "@/lib/decouvertes-copy";
 import { getLang } from "@/lib/i18n-server";
 import { t } from "@/lib/i18n";
 
@@ -32,6 +34,8 @@ export default async function BoutiquePage() {
   const user = await vendeurOuRedirection("/tableau-de-bord/boutique");
   const lang = await getLang();
   const admin = createAdminClient();
+  const taux = await conversionBoutique(user.id);
+  const indicateurs = decouverteCopy(lang);
 
   let profile = {
     display_name: user.displayName,
@@ -204,6 +208,15 @@ export default async function BoutiquePage() {
               <p className="mt-3 max-w-2xl text-xs leading-relaxed text-mist">{t(lang, "vendeur.visites.aide")}</p>
             </section>
           )}
+
+          {taux && <section className="mt-4 rounded-xl border border-line bg-surface p-5" aria-labelledby="conversion-titre">
+            <h2 id="conversion-titre" className="titre-section">{indicateurs.conversion}</h2>
+            <p className="numeric mt-3 text-2xl font-bold">
+              {taux.taux.toLocaleString(LOCALE_DATE[lang], { maximumFractionDigits: 1 })} %
+              <span className="ml-3 text-base text-mist">({taux.confirmees} / {taux.commencees})</span>
+            </p>
+            <p className="mt-2 max-w-2xl text-sm text-mist">{indicateurs.explanation}</p>
+          </section>}
 
           {/* Profil public */}
           <section id="profil-public" className="mt-10 scroll-mt-32">

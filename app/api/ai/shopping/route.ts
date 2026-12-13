@@ -9,6 +9,7 @@ import { readApiBody } from "@/lib/api/v1/transport";
 import { aiProviderDisponible } from "@/lib/ai-description";
 import { ShoppingRequestSchema, nextShoppingQuestion } from "@/lib/shopping-ai";
 import { extractShoppingIntent } from "@/lib/shopping-ai-provider";
+import { bornerExtraction, contientCoordonnees } from "@/lib/shopping-ai-phrase";
 import { getShoppingRecommendations } from "@/lib/shopping-ai-catalogue";
 import { getZonesActives, libelleZone } from "@/lib/zones";
 import { zoneDepuisTexte } from "@/lib/proximite";
@@ -34,6 +35,9 @@ export async function POST(req: Request) {
   try { input = ShoppingRequestSchema.parse(await readApiBody(req)); }
   catch { return fail("shopping_input", 400); }
   if (!isSupabaseConfigured()) return fail("shopping_unavailable", 503);
+  if (input.message && [input.message, input.intent.query, input.intent.need].some(contientCoordonnees)) {
+    return fail("shopping_input", 400);
+  }
   if (input.message && !aiProviderDisponible()) return fail("shopping_provider", 503);
   try {
     const admin = createAdminClient();
@@ -41,7 +45,9 @@ export async function POST(req: Request) {
     if (!await rateLimit(admin, `shopping:${ipHash}`, 10, 60)) return fail("shopping_limit", 429);
     if (input.message && !await rateLimit(admin, `shopping_day:${ipHash}`, 50, 86400)) return fail("shopping_limit", 429);
     if (input.message && !await rateLimit(admin, "shopping_global", 500, 86400)) return fail("shopping_limit", 429);
-    const intent = input.message ? await extractShoppingIntent(input.intent, input.message) : input.intent;
+    const intent = input.message
+      ? bornerExtraction(input.intent, input.message, await extractShoppingIntent(input.intent, input.message))
+      : input.intent;
     const question = nextShoppingQuestion(intent);
     /* La localité saisie est RECONNUE ici, par le code, hors du fournisseur IA :
      * aucun appel de plus, aucune donnée de plus envoyée à un tiers, et le

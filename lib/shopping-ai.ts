@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { OCCASIONS, type Occasion } from "@/lib/shopping-ai-phrase";
+import { variantesRecherche } from "@/lib/recherche-synonymes";
 import { PRODUCT_KINDS, compteProximite, type ProductKind } from "@/lib/product-kind";
 // Types et ordre SEULEMENT (aucun import) : le fournisseur IA importe ce module,
 // et le test de confinement interdit tout chemin d'import vers la base.
@@ -11,6 +13,7 @@ export const ShoppingIntentSchema = z.object({
   budgetHtg: z.number().int().min(0).max(2_147_483_647).nullable().default(null),
   location: z.string().trim().max(120).default(""),
   kind: z.enum(PRODUCT_KINDS).nullable().default(null),
+  occasion: z.enum(OCCASIONS).nullable().optional(),
 }).strict();
 export type ShoppingIntent = z.infer<typeof ShoppingIntentSchema>;
 export const ShoppingRequestSchema = z.object({
@@ -51,7 +54,7 @@ export type ShoppingResult = {
 export function nextShoppingQuestion(intent: ShoppingIntent): ShoppingResult["question"] {
   if (!intent.query) return "query";
   if (intent.budgetHtg === null) return "budgetHtg";
-  if (!intent.need) return "need";
+  if (!intent.need && !intent.occasion) return "need";
   if (!intent.location) return "location";
   return null;
 }
@@ -61,6 +64,22 @@ export function shoppingTerms(text: string): string[] {
     .toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(t => t.length > 2))].slice(0, 8);
 }
 const normalized = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+// L'occasion départage des offres déjà pertinentes, sans élargir la requête.
+const occasionTerms: Record<Occasion, string[]> = {
+  birthday: ["anniversaire", "anivese", "birthday", "cumpleanos"],
+  school: ["rentree", "scolaire", "ecole", "lekol", "school", "escolar", "clases"],
+  wedding: ["mariage", "maryaj", "wedding", "boda"],
+  holiday: ["noel", "nwel", "christmas", "navidad"],
+};
+
+// Même dictionnaire que le catalogue. Les mots d'origine passent d'abord
+// pour ne pas évincer une référence explicite de la requête bornée à 8 mots.
+export function termesAssistant(query: string) {
+  const mots = variantesRecherche(query).flatMap((variante) =>
+    variante.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((mot) => mot.length > 2));
+  return [...new Set([...mots, ...shoppingTerms(query)])].slice(0, 8);
+}
 
 /**
  * Relevance precedes reviews and price. No commission or sponsored weighting.
@@ -73,8 +92,9 @@ const normalized = (text: string) => text.normalize("NFD").replace(/[\u0300-\u03
  * Sans `proximite`, ou pour un fichier ou une prestation, l'ordre est inchangé.
  */
 export function rankShoppingCandidates(candidates: ShoppingCandidate[], intent: ShoppingIntent, sellerId?: string, proximite?: ReadonlyMap<string, ProximiteVendeur>): ShoppingRecommendation[] {
-  const terms = shoppingTerms(intent.query);
+  const terms = [...new Set(termesAssistant(intent.query).map(normalized))];
   const preferences = shoppingTerms(intent.need);
+  const occasion = intent.occasion ? occasionTerms[intent.occasion] : [];
   if (!terms.length || intent.budgetHtg === null) return [];
   const lecture = (p: ShoppingCandidate): ProximiteVendeur | null =>
     proximite && compteProximite(p.kind) ? (proximite.get(p.sellerId) ?? { niveau: "inconnue", dessert: false }) : null;
@@ -89,17 +109,19 @@ export function rankShoppingCandidates(candidates: ShoppingCandidate[], intent: 
     const matches = terms.filter(t => text.includes(t));
     if (!matches.length) return [];
     seen.add(product.id);
+    const details = preferences.filter(t => text.includes(t));
+    const occasionMatches = occasion.filter(t => text.includes(t));
     const score = matches.length * 10 + terms.filter(t => title.includes(t)).length * 5
-      + preferences.filter(t => text.includes(t)).length * 2;
-    return [{ product, score }];
+      + details.length * 2 + (occasionMatches.length ? 3 : 0);
+    return [{ product, score, matchedTerms: [...new Set([...matches, ...details, ...occasionMatches])] }];
   }).sort((a, b) => RANG_PROXIMITE[niveau(a.product) ?? "inconnue"] - RANG_PROXIMITE[niveau(b.product) ?? "inconnue"]
     || b.score - a.score
     || (b.product.ratingAverage ?? 0) - (a.product.ratingAverage ?? 0)
     || a.product.priceHtg - b.product.priceHtg || a.product.id.localeCompare(b.product.id));
   const selected = scored.slice(0, 3);
-  return selected.map(({ product }, i) => ({ ...product, position: i + 1,
+  return selected.map(({ product, matchedTerms }, i) => ({ ...product, position: i + 1,
     proximite: niveau(product),
     dessert: lecture(product)?.dessert ?? false,
     priceDifferenceHtg: product.priceHtg - selected[0].product.priceHtg,
-    matchedTerms: [...terms, ...preferences].filter(t => normalized(`${product.title} ${product.description}`).includes(t)).filter((t, i, a) => a.indexOf(t) === i) }));
+    matchedTerms }));
 }
