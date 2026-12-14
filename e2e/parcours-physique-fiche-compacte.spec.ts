@@ -27,13 +27,15 @@ for (const [slug, width, height] of [
     // barre fixe la recouvre. Aucun clic ni focus ne doit la faire défiler.
     for (const cible of [prix, panier]) {
       await expect(cible).toBeInViewport({ ratio: 1 });
-      const visible = await cible.evaluate(el => {
+      const mesure = await cible.evaluate(el => {
         const { left, top, width, height, bottom } = el.getBoundingClientRect();
-        return [top + 1, top + height / 2, bottom - 1].every(y =>
-          el.contains(document.elementFromPoint(left + width / 2, y))
-        );
+        const obstacles = [top + 1, top + height / 2, bottom - 1].flatMap(y => {
+          const point = document.elementFromPoint(left + width / 2, y);
+          return el.contains(point) ? [] : [point?.className || "hors écran"];
+        });
+        return { top, bottom, obstacles };
       });
-      expect(visible, `Élément recouvert sur la fiche ${slug} · ${cible}`).toBe(true);
+      expect(mesure.obstacles, `${slug} · ${cible} de ${mesure.top} à ${mesure.bottom} px`).toEqual([]);
     }
     expect(await panier.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);

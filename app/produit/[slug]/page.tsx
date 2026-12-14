@@ -402,7 +402,7 @@ export default async function ProductPage({
       <SiteNav />
 
       <main id="main">
-      <section className="mx-auto grid max-w-6xl grid-cols-1 gap-3 px-5 pb-16 pt-2 md:grid-cols-2 md:gap-x-6 lg:gap-x-10 lg:pt-5">
+      <section className="mx-auto grid max-w-6xl grid-cols-1 gap-3 px-5 pb-16 pt-2 max-[22.5rem]:gap-2 max-[22.5rem]:pt-0 md:grid-cols-2 md:gap-x-6 lg:gap-x-10 lg:pt-5">
         <RetourCatalogue>
           {t(lang, "product.back")}
         </RetourCatalogue>
@@ -437,7 +437,7 @@ export default async function ProductPage({
         {/* Sur un petit écran, le résumé passe avant la galerie. Un seul
             panier, dans le flux, conserve son état lors d'une rotation. */}
         <div className="flex min-w-0 flex-col break-words max-[22.5rem]:row-start-2">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-[22.5rem]:order-last max-[22.5rem]:mt-3">
             {kindKey && (
               <span className="etiquette etiquette-neutre">
                 {t(lang, kindKey)}
@@ -454,7 +454,7 @@ export default async function ProductPage({
             )}
           </div>
 
-          <h1 className="mt-4">
+          <h1 className="mt-4 max-[22.5rem]:mt-0">
             {product.title}
           </h1>
           {ageMinimum > 0 && (
