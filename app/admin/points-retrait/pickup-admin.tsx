@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Point = {
   id: string;
@@ -18,24 +18,35 @@ export function PickupAdmin() {
   const [adresse, setAdresse] = useState("");
   const [telefon, setTelefon] = useState("");
   const [busy, setBusy] = useState(false);
+  const lecture = useRef<AbortController | null>(null);
 
-  async function charger() {
-    try {
-      const r = await fetch("/api/admin/pickup-points");
-      const data = await r.json();
-      if (!r.ok) {
-        setMessage(typeof data.error === "string" ? data.error : "Lecture échouée");
+  function charger() {
+    // Une lecture lancée avant une création ne doit pas écraser la liste actualisée.
+    lecture.current?.abort();
+    const controleur = new AbortController();
+    lecture.current = controleur;
+    const { signal } = controleur;
+    return fetch("/api/admin/pickup-points", { signal })
+      .then(async (r) => {
+        const data = await r.json();
+        if (signal.aborted) return;
+        if (!r.ok) {
+          setMessage(typeof data.error === "string" ? data.error : "Lecture échouée");
+          setPoints([]);
+          return;
+        }
+        setPoints(data.points);
+      })
+      .catch(() => {
+        if (signal.aborted) return;
+        setMessage("Réseau indisponible");
         setPoints([]);
-        return;
-      }
-      setPoints(data.points);
-    } catch {
-      setMessage("Réseau indisponible");
-      setPoints([]);
-    }
+      });
   }
+
   useEffect(() => {
-    charger();
+    void charger();
+    return () => lecture.current?.abort();
   }, []);
 
   async function creer() {

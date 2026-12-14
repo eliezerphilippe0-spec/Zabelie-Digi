@@ -101,7 +101,7 @@ export function ZabelieTopupForm({
         return;
       }
       if (String(data.redirectUrl).startsWith("/")) router.push(data.redirectUrl);
-      else window.location.href = data.redirectUrl;
+      else window.location.assign(data.redirectUrl);
     } catch {
       setError(labels.errorNetwork);
     } finally {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 
 /**
  * Indicateur « En ligne / Hors ligne » — v1 volontairement simple :
@@ -18,16 +18,12 @@ const MSG_OFFLINE = "Connexion perdue — vos actions ne seront pas enregistrée
 const MSG_ONLINE = "Connexion rétablie.";
 
 export function OnlineStatus({ variant = "label" }: { variant?: "label" | "dot" }) {
-  // `true` au premier rendu serveur : l'hydratation corrige immédiatement, et
-  // un flash « hors ligne » injustifié serait pire que l'inverse.
-  const [enLigne, setEnLigne] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
 
-  useEffect(() => {
-    setEnLigne(navigator.onLine);
+  const abonner = useCallback((notifier: () => void) => {
     let minuterie: ReturnType<typeof setTimeout>;
     const bascule = (etat: boolean) => () => {
-      setEnLigne(etat);
+      notifier();
       setToast(etat ? MSG_ONLINE : MSG_OFFLINE);
       clearTimeout(minuterie);
       // Le toast de reconnexion s'efface ; celui de coupure RESTE affiché
@@ -45,6 +41,8 @@ export function OnlineStatus({ variant = "label" }: { variant?: "label" | "dot" 
     };
   }, []);
 
+  // Le serveur rend « En ligne ». Seules les transitions déclenchent un toast.
+  const enLigne = useSyncExternalStore(abonner, () => navigator.onLine, () => true);
   const libelle = enLigne ? "En ligne" : "Hors ligne";
   const pastille = (
     <span

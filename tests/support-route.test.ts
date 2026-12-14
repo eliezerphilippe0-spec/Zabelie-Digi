@@ -5,6 +5,7 @@ import {supportInput,caseUpdateInput} from "../lib/support-case";
 const actor="11300000-0000-4000-8000-000000000001";
 const otherActor="11300000-0000-4000-8000-000000000002";
 const input={orderId:"11300000-0000-4000-8000-000000000020",requestId:"11300000-0000-4000-8000-000000000030",reason:"debited",message:"Mon paiement doit être vérifié."};
+const adminInput={orderId:input.orderId,requestId:input.requestId,message:input.message,status:"waiting_seller"};
 function fixture(options:{user?:boolean;actorId?:string;member?:boolean;readError?:boolean;rate?:boolean;dbError?:boolean;admin?:boolean;jev?:boolean;duplicate?:boolean}={}) {
  const calls:{name:string;args:Record<string,unknown>}[]=[];
  const effects:string[]=[];
@@ -24,7 +25,7 @@ function fixture(options:{user?:boolean;actorId?:string;member?:boolean;readErro
 }
 for(const admin of [false,true]) {
  const endpoint=admin?"admin":"participant";
- const body=admin?{orderId:input.orderId,requestId:input.requestId,message:input.message,status:"waiting_seller"}:input;
+ const body=admin?adminInput:input;
  const options=admin?{admin:true,actorId:otherActor}:{actorId:otherActor};
  test(endpoint+" rejects a stale form actor before privileged clients, rate limiting, membership, audit or write",async()=>{
   const f=fixture({...options,jev:true});
@@ -70,7 +71,9 @@ test("a buyer cannot close a case using the public endpoint",async()=>{
 test("an unavailable write remains retryable without false success",async()=>{assert.equal((await fixture({dbError:true}).post()).status,503);});
 test("administration requires the MFA-aware admin guard",async()=>{
  const f=fixture({admin:false});assert.equal((await f.post()).status,403);assert.equal(f.calls.length,0);
- const a=fixture({admin:true});const {reason:_,...body}=input;assert.equal((await a.post({...body,status:"waiting_seller"})).status,200);assert.equal(a.calls[0].args.p_status,"waiting_seller");
+ const a=fixture({admin:true});
+ assert.equal((await a.post(adminInput)).status,200);
+ assert.equal(a.calls[0].args.p_status,"waiting_seller");
 });
 test("Jev triage off by default: nothing scheduled, response unchanged",async()=>{
  const f=fixture();const r=await f.post();assert.equal(r.status,200);

@@ -33,7 +33,8 @@ test("a retained BuyButton keeps the purchase locked but releases read-only reco
   const drafts = new Map<string, unknown>();
   const requests: Record<string, unknown>[] = [];
   const key = "11111111-1111-4111-8111-111111111111";
-  const browser = { location: { href: "" } };
+  const departures: string[] = [];
+  const browser = { location: { assign(url: string) { departures.push(url); } } };
   const source = loadRoute("components/buy-button.tsx", {
     react, "react/jsx-runtime": { jsx: element, jsxs: element }, "next/link": { default: "a" },
     "next/navigation": { useRouter: () => ({ push() {} }) },
@@ -56,7 +57,7 @@ test("a retained BuyButton keeps the purchase locked but releases read-only reco
   }, {}, { window: browser, navigator: { onLine: true } }) as unknown as { BuyButton(props: unknown): Element };
   const render = () => { cursor = 0; return source.BuyButton({ productId: "product", draftScope: "buyer", trustLabels: marketplaceCopy("fr"), options: [{ rail: "moncash", label: "MonCash" }] }); };
   await (button(render(), "MonCash")!.props.onClick as () => Promise<void>)();
-  assert.match(browser.location.href, /^https:\/\/sandbox\.moncashbutton\.digicelgroup\.com\//);
+  assert.deepEqual(departures, ["https://sandbox.moncashbutton.digicelgroup.com/session"]);
   const retained = render();
   const recovery = button(retained, marketplaceCopy("fr").resumeAttempt)!;
   assert.equal(recovery.props.disabled, false, "the retained loading state must not block recovery");
@@ -65,4 +66,30 @@ test("a retained BuyButton keeps the purchase locked but releases read-only reco
   assert.equal(requests.length, 2);
   assert.equal(requests[1].recoveryOnly, true);
   assert.equal(requests[1].checkoutKey, requests[0].checkoutKey);
+  assert.equal(departures.length, 2);
+  assert.equal(departures[1], departures[0]);
+});
+
+test("le panier réserve la navigation du navigateur à la passerelle externe", async () => {
+  const externe = "https://example.test/checkout";
+  for (const [issue, mode, destination] of [
+    [{ etat: "connexion", vers: "/connexion?next=%2Fpanier" }, "push", "/connexion?next=%2Fpanier"],
+    [{ etat: "refus", code: "provider_unavailable" }, "push", "/mes-achats"],
+    [{ etat: "ok", data: { redirectUrl: "/mes-achats?commande=1" } }, "push", "/mes-achats?commande=1"],
+    [{ etat: "ok", data: { redirectUrl: externe } }, "assign", externe],
+  ] as const) {
+    const actions: string[][] = [];
+    const source = loadRoute("components/cart-pay-button.tsx", {
+      react: { useState: (v: unknown) => [v, () => {}], useRef: (v: unknown) => ({ current: v }) },
+      "react/jsx-runtime": { jsx: element, jsxs: element },
+      "next/navigation": { useRouter: () => ({ push: (url: string) => actions.push(["push", url]) }) },
+      "@/lib/use-session-draft": { prepareCheckoutAttempt: async () => "attempt", clearCheckoutAttempt() {} },
+      "@/lib/appel-session": { appelSession: async () => issue },
+    }, {}, {
+      window: { location: { assign: (url: string) => actions.push(["assign", url]) } },
+    }) as unknown as { CartPayButton(props: unknown): Element };
+    const tree = source.CartPayButton({ productId: "product", labels: { pay: "Payer" } });
+    await (button(tree, "Payer")!.props.onClick as () => Promise<void>)();
+    assert.deepEqual(actions, [[mode, destination]]);
+  }
 });

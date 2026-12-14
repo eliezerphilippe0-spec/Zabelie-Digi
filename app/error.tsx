@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
-import { LANG_COOKIE, isLang, type Lang } from "@/lib/i18n";
+import { useLangueErreur } from "@/components/use-langue-erreur";
 import { errLabels } from "@/lib/i18n-erreur";
 import { estEchecDeChargement, rechargerUneFois, stockageSession } from "@/lib/rechargement-chunk";
 
@@ -13,12 +13,6 @@ import { estEchecDeChargement, rechargerUneFois, stockageSession } from "@/lib/r
  * tête de `lib/i18n.ts` réserve le dictionnaire au serveur, et cette page n'a
  * aucun parent serveur pour lui passer des props. La raison complète est
  * écrite dans `lib/i18n-erreur.ts`.
- *
- * LANGUE — le cookie n'est lisible qu'après hydratation. Rendre directement la
- * langue du cookie produirait un écart entre le HTML serveur (`fr`) et le
- * premier rendu client (`ht`), donc un avertissement d'hydratation ET, sur un
- * appareil lent, un texte qui change sous les yeux. On part donc de `fr` et on
- * corrige dans un effet : c'est le seul ordre qui ne ment jamais à React.
  *
  * `reset()` re-tente le rendu du segment. Il est offert AVANT le lien d'accueil
  * parce qu'une erreur transitoire — une requête coupée sur un réseau instable —
@@ -33,15 +27,7 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  const [lang, setLang] = useState<Lang>("fr");
-
-  useEffect(() => {
-    const raw = document.cookie
-      .split("; ")
-      .find((c) => c.startsWith(`${LANG_COOKIE}=`))
-      ?.split("=")[1];
-    if (isLang(raw)) setLang(raw);
-  }, []);
+  const lang = useLangueErreur();
 
   // L'absence de signal doit être un signal : sans cette trace, une erreur de
   // rendu capturée ici ne laisse RIEN — ni dans la console du navigateur, ni

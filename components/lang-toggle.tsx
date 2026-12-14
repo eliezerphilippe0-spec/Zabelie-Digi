@@ -24,6 +24,10 @@ const NOM = NOMS_LANGUES;
 // N'est renseigné que par un clic utilisateur dans le navigateur.
 const LANGUAGE_FOCUS_KEY = "zabelie-language-focus";
 
+function memoriserLangue(lang: Lang) {
+  document.cookie = `${LANG_COOKIE}=${lang}; path=/; max-age=31536000; samesite=lax`;
+}
+
 function closeMenu(menu: HTMLDetailsElement | null, restoreFocus = false) {
   if (!menu) return;
   menu.open = false;
@@ -126,7 +130,7 @@ export function LangToggle({
     // even for the current language, and restore keyboard focus outside the list.
     closeMenu(menuRef.current, true);
     if (lang === current || isPending) return;
-    document.cookie = `${LANG_COOKIE}=${lang}; path=/; max-age=31536000; samesite=lax`;
+    memoriserLangue(lang);
     const guidePath = guideLanguagePath(pathname, lang) ?? (editorialLangFromPath(pathname) ? editorialLanguagePath(pathname, lang) : null) ?? cheminPourLangue(pathname, lang);
     if (compact && guidePath) {
       try { sessionStorage.setItem(LANGUAGE_FOCUS_KEY, guidePath); } catch { /* La navigation reste disponible sans stockage. */ }

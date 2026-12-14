@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { appelSession } from "@/lib/appel-session";
 import { prepareCheckoutAttempt, clearCheckoutAttempt } from "@/lib/use-session-draft";
 
@@ -28,6 +29,7 @@ export function CartPayButton({
   productId: string;
   labels: { pay: string; loading: string; error: string };
 }) {
+  const router = useRouter();
   const [enCours, setEnCours] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const attemptKey = useRef<string | null>(null);
@@ -53,11 +55,11 @@ export function CartPayButton({
     submitting.current = false;
 
     if (issue.etat === "connexion") {
-      window.location.href = issue.vers;
+      router.push(issue.vers);
       return;
     }
     if (issue.etat === "refus" && issue.code === "provider_unavailable") {
-      window.location.href = "/mes-achats";
+      router.push("/mes-achats");
       return;
     }
     if (issue.etat !== "ok" || !issue.data.redirectUrl) {
@@ -68,7 +70,9 @@ export function CartPayButton({
     // Redirection vers la passerelle MonCash — le retour est vérifié
     // serveur-à-serveur par /api/moncash/return (invariant b).
     clearCheckoutAttempt(storageKey);
-    window.location.href = issue.data.redirectUrl;
+    const destination = issue.data.redirectUrl;
+    if (destination.startsWith("/")) router.push(destination);
+    else window.location.assign(destination);
   }
 
   return (

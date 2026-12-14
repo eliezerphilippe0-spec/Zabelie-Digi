@@ -25,26 +25,27 @@ export function KycAdmin() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
 
-  async function charger() {
-    setEtat("chargement");
-    try {
-      const res = await fetch("/api/admin/kyc");
-      const data = await res.json();
-      if (!res.ok) {
-        setMessage(typeof data.error === "string" ? data.error : "Lecture impossible.");
-        setEtat("erreur");
-        return;
-      }
-      setDossiers(data.dossiers ?? []);
-      setEtat("prêt");
-    } catch {
-      setMessage("Réseau indisponible.");
-      setEtat("erreur");
-    }
-  }
-
   useEffect(() => {
-    charger();
+    const controleur = new AbortController();
+    const { signal } = controleur;
+    fetch("/api/admin/kyc", { signal })
+      .then(async (res) => {
+        const data = await res.json();
+        if (signal.aborted) return;
+        if (!res.ok) {
+          setMessage(typeof data.error === "string" ? data.error : "Lecture impossible.");
+          setEtat("erreur");
+          return;
+        }
+        setDossiers(data.dossiers ?? []);
+        setEtat("prêt");
+      })
+      .catch(() => {
+        if (signal.aborted) return;
+        setMessage("Réseau indisponible.");
+        setEtat("erreur");
+      });
+    return () => controleur.abort();
   }, []);
 
   async function decider(userId: string, action: "approve" | "reject") {
