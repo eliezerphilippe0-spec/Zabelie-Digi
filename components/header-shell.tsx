@@ -129,7 +129,7 @@ export function HeaderShell({
   }, []);
 
   return (
-    <header ref={ref} className={className} style={{ backgroundImage: "var(--brand-gradient)" }}>
+    <header ref={ref} className={className}>
       {children}
     </header>
   );

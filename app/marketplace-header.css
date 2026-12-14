@@ -1,21 +1,77 @@
-/* Une recherche complète sur mobile, les raccourcis sur leur propre ligne. */
-.marketplace-header-row {
+/* Une recherche pleine largeur, y compris après le pli. La même grille prime
+   sur les espacements des pages éditoriales et de l'accueil. Sur téléphone,
+   3 cibles de 44 px en hauteur + 6 px sous le champ + le filet = 139 px. */
+header.marketplace-header > div .marketplace-header-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: --spacing(2);
-  min-height: 48px;
-  padding-block: --spacing(1) --spacing(2);
+  justify-content: flex-end;
+  gap: 0 --spacing(1);
+  padding-block: 0 --spacing(1.5);
 }
 .marketplace-header-brand { margin-right: auto; }
+.marketplace-header-brand > span {
+  font-family: var(--font-heading);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  letter-spacing: var(--tracking-titre);
+  line-height: var(--leading-titre);
+}
 .marketplace-header-search { order: 1; flex-basis: 100%; }
-@media (max-width: 359px) {
-  .marketplace-header-brand > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.marketplace-header-search input[name="q"] {
+  border-radius: var(--radius-full);
+  padding-inline-start: --spacing(5);
+}
+[data-theme="dark"] .marketplace-header-search input[name="q"]:not(:focus) {
+  border-color: var(--color-contour);
+}
+.marketplace-header-search button {
+  border-radius: var(--radius-full);
+  transition: transform var(--motion-fast) var(--ease);
+}
+.marketplace-header-search button::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  height: --spacing(5);
+  border-left: 1px solid var(--color-line);
+}
+.marketplace-header-search button:focus-visible {
+  outline-offset: -4px;
+}
+.marketplace-header-search button:hover {
+  color: var(--color-cloud);
+  background: color-mix(in oklab, currentColor 7%, transparent);
+}
+.marketplace-header-row details[open] > summary {
+  background: var(--color-chrome-2);
+}
+.marketplace-header-row > a:focus-visible,
+.marketplace-header-row summary:focus-visible,
+.marketplace-header-search input:focus-visible,
+.menu-rubriques a:focus-visible,
+.barre-nav-lien:focus-visible {
+  outline-color: var(--color-on-chrome);
+}
+.marketplace-header-row > a:focus-visible,
+.marketplace-header-row summary:focus-visible,
+.menu-rubriques a:focus-visible,
+.barre-nav-lien:focus-visible { outline-offset: -2px; }
+@media (min-width: 768px) {
+  header.marketplace-header > div .marketplace-header-row {
+    padding-block: --spacing(1) --spacing(2);
+    row-gap: --spacing(1);
+  }
 }
 @media (min-width: 1024px) {
-  .marketplace-header-row { flex-wrap: nowrap; padding-block: --spacing(0.5); }
-  .marketplace-header-brand { margin-right: 0; }
-  .marketplace-header-search { order: 0; flex-basis: auto; }
+  header.marketplace-header > div .marketplace-header-row {
+    flex-wrap: nowrap;
+    padding-block: --spacing(3);
+  }
+  .marketplace-header-brand { margin-right: --spacing(4); }
+  .marketplace-header-brand > span { font-size: var(--text-2xl); }
+  .marketplace-header-brand > svg { width: --spacing(9); height: --spacing(9); }
+  .marketplace-header-search { order: 0; flex-basis: auto; margin-right: --spacing(2); }
 }
 
 /* Menus anchored to their trigger, with every item reachable on short screens. */
@@ -45,8 +101,15 @@
 .menu-rubriques {
   --menu-fondu: --spacing(3);
   mask-image: linear-gradient(to left, transparent, var(--color-chrome) var(--menu-fondu));
+  border-top: 1px solid color-mix(in oklab, var(--color-on-chrome) 14%, transparent);
 }
-.menu-rubriques a { transition: transform var(--motion-fast) var(--ease); }
+.menu-rubriques a {
+  transition: transform var(--motion-fast) var(--ease);
+}
+.menu-rubriques li:first-child a { padding-inline-start: 0; font-weight: 700; }
+.menu-rubriques a:not([aria-current]):not(:hover):not(:focus-visible) {
+  color: color-mix(in oklab, var(--color-on-chrome) 85%, transparent);
+}
 .menu-rubriques:has(:focus-visible) { mask-image: none; }
 @supports (animation-timeline: scroll()) {
   .menu-rubriques {
@@ -107,9 +170,9 @@
   padding-inline: --spacing(1);
   font-size: var(--text-xs);
   line-height: 1.2;
-  font-weight: 600;
+  font-weight: 500;
   text-align: center;
-  color: var(--color-on-chrome);
+  color: color-mix(in oklab, var(--color-on-chrome) 78%, transparent);
   -webkit-tap-highlight-color: transparent;
   transition: transform var(--motion-fast) var(--ease);
 }
@@ -117,7 +180,7 @@
 .barre-nav-lien::before {
   content: "";
   position: absolute;
-  inset-inline: 30%;
+  inset-inline: 32%;
   top: 0;
   height: 3px;
   border-radius: 0 0 var(--radius-full) var(--radius-full);
@@ -135,7 +198,14 @@
   white-space: nowrap;
 }
 .barre-nav-lien[aria-current="page"],
-details[open] > .barre-nav-lien { font-weight: 700; }
+details[open] > .barre-nav-lien,
+.barre-nav-lien:focus-visible {
+  color: var(--color-on-chrome);
+  font-weight: 700;
+}
+.barre-nav-lien > svg { transition: transform var(--motion-base) var(--ease); }
+.barre-nav-lien[aria-current="page"] > svg,
+details[open] > .barre-nav-lien > svg { transform: translateY(-1px); }
 .barre-nav-lien[aria-current="page"]::before,
 details[open] > .barre-nav-lien::before { opacity: 1; }
 .barre-nav-compteur {

@@ -1,0 +1,243 @@
+@reference "../globals.css";
+
+/* Les univers forment le premier niveau. Les rayons, plus précis, gardent
+   leur rangée de puces. Sur téléphone, chaque rangée défile séparément. */
+.catalogue-commandes {
+  position: relative;
+  margin-top: --spacing(3);
+  border-bottom: 1px solid var(--color-line);
+}
+.catalogue-univers {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--color-line);
+  scrollbar-width: thin;
+}
+.catalogue-univers > a {
+  position: relative;
+  min-inline-size: --spacing(11);
+  justify-content: center;
+  color: var(--color-mist);
+  font-weight: 500;
+}
+.catalogue-univers > a[aria-current] {
+  color: var(--color-cloud);
+  font-weight: 700;
+}
+.catalogue-univers > a::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: --spacing(0.5);
+  background-color: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.catalogue-univers > a[aria-current]::after,
+.catalogue-univers > a:focus-visible::after {
+  transform: scaleX(1);
+}
+.catalogue-univers > a:focus-visible,
+.catalogue-rayons > a:focus-visible,
+.catalogue-actifs a:focus-visible {
+  outline-offset: calc(-1 * --spacing(1));
+}
+
+.catalogue-commandes .catalogue-filter-panel {
+  margin: 0;
+  border: 0;
+}
+.catalogue-commandes .catalogue-filter-panel > summary {
+  justify-content: flex-start;
+  gap: --spacing(2);
+  min-height: --spacing(11);
+  color: var(--color-cloud);
+}
+.catalogue-commandes summary > svg:last-child {
+  margin-left: auto;
+}
+.catalogue-commandes [open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.catalogue-commandes .catalogue-filter-panel[open] {
+  padding-bottom: --spacing(4);
+}
+.catalogue-commandes .catalogue-filter-panel > form {
+  margin-block: --spacing(3) 0;
+}
+.catalogue-commandes .champ {
+  max-width: 100%;
+  border-radius: var(--radius-lg);
+}
+.catalogue-actifs a {
+  padding-inline: --spacing(3);
+  border-radius: var(--radius-lg);
+}
+.catalogue-rayons,
+.catalogue-actifs {
+  scroll-padding-inline: --spacing(5);
+  scrollbar-width: thin;
+}
+
+/* La photo reste entièrement dégagée. Les prix de chaque rangée s'alignent
+   même si le titre ou les deux étiquettes occupent une ligne de plus. */
+.catalogue-grille {
+  row-gap: --spacing(5);
+}
+.catalogue-grille [data-product-card] {
+  transition-property: transform, scale;
+}
+.catalogue-grille [data-card-copy] h3 {
+  font-weight: 700;
+  line-height: var(--leading-titre);
+}
+.catalogue-grille [data-card-tags] {
+  justify-content: space-between;
+}
+.catalogue-grille .etiquette {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.catalogue-grille .prix {
+  margin-top: auto;
+  padding-top: --spacing(1);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.catalogue-grille > div > button[aria-pressed] {
+  margin-top: --spacing(1);
+  border: 1px solid transparent;
+}
+.catalogue-grille > div > button[aria-pressed="false"] {
+  border-color: var(--color-line);
+}
+
+/* Une offre seule prend toute la ligne. Le texte reste utile même quand
+   le vendeur n'a pas encore fourni de photo. */
+.catalogue-grille [data-product-card="single"] {
+  display: grid;
+  grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+  align-items: center;
+  gap: --spacing(4);
+  padding: --spacing(3);
+}
+.catalogue-grille [data-product-card="single"] [data-card-media] {
+  border-radius: var(--radius-lg);
+}
+.catalogue-grille [data-product-card="single"] img,
+.catalogue-grille [data-product-card="grid"] img { object-position: center 30%; }
+@media (max-width: 39.99rem) {
+  .catalogue-grille [data-product-card="single"] [data-card-media="photo"] {
+    aspect-ratio: 3 / 4;
+  }
+}
+.catalogue-grille [data-product-card="single"] [data-card-media="empty"] {
+  aspect-ratio: auto;
+  align-self: stretch;
+  min-height: --spacing(36);
+}
+.catalogue-grille [data-product-card="single"] [data-card-copy] {
+  padding: --spacing(1) 0;
+  gap: --spacing(2);
+}
+.catalogue-grille [data-product-card="single"] [data-card-tags] {
+  justify-content: flex-start;
+}
+.catalogue-grille [data-product-card="single"] h3 {
+  font-size: var(--text-lg);
+  letter-spacing: var(--tracking-titre);
+}
+.catalogue-grille [data-product-card="single"] .prix {
+  font-size: var(--text-xl);
+}
+.catalogue-grille [data-card-detail] {
+  justify-content: space-between;
+  border-top: 1px solid var(--color-line);
+  padding-top: --spacing(3);
+  text-decoration: none;
+}
+
+@media (min-width: 40rem) {
+  .catalogue-univers { justify-content: flex-start; }
+  .catalogue-commandes { margin-top: --spacing(6); }
+  .catalogue-grille { gap: --spacing(6) --spacing(5); }
+  .catalogue-grille:has(> div:nth-child(2):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .catalogue-grille [data-card-copy] h3 { font-size: var(--text-base); }
+  .catalogue-grille .prix { font-size: var(--text-lg); }
+  .catalogue-grille [data-product-card="single"] {
+    grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
+    gap: --spacing(8);
+    padding: --spacing(5);
+    border-radius: var(--radius-xl);
+  }
+  .catalogue-grille [data-product-card="single"] [data-card-copy] {
+    padding: --spacing(3) --spacing(5) --spacing(3) 0;
+    gap: --spacing(3);
+  }
+  .catalogue-grille [data-product-card="single"] h3 { font-size: var(--text-2xl); }
+  .catalogue-grille [data-product-card="single"] p {
+    font-size: var(--text-base);
+    max-width: 60ch;
+  }
+  .catalogue-grille [data-product-card="single"] .prix { font-size: var(--text-3xl); }
+  .catalogue-grille [data-card-detail] { padding-top: --spacing(4); }
+}
+
+@media (min-width: 56rem) {
+  /* Avec deux ou trois offres, pas de demi-rangée vide sur grand écran. */
+  .catalogue-grille:has(> div:nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .catalogue-grille:has(> div:nth-child(2):last-child) [data-product-card] {
+    display: grid;
+    grid-template-columns: 38% minmax(0, 1fr);
+    align-items: center;
+    padding-left: --spacing(4);
+  }
+  .catalogue-grille:has(> div:nth-child(2):last-child) [data-card-media] {
+    border-radius: var(--radius-lg);
+  }
+  .catalogue-grille:has(> div:nth-child(2):last-child) [data-card-copy] {
+    align-self: stretch;
+  }
+  /* À droite des univers, l'ouverture des filtres ne déplace pas le bouton. */
+  .catalogue-univers {
+    padding-right: --spacing(60);
+    padding-bottom: --spacing(3);
+    border-bottom: 0;
+  }
+  .catalogue-commandes .catalogue-filter-panel > summary {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    max-width: --spacing(58);
+    border: 1px solid var(--color-contour);
+    border-radius: var(--radius-card);
+    background-color: var(--color-surface);
+    padding-inline: --spacing(4);
+  }
+  .catalogue-commandes .catalogue-filter-panel[open] > summary {
+    background-color: var(--color-cloud);
+    color: var(--color-ink);
+  }
+}
+
+@media (hover: hover) {
+  .catalogue-univers > a:hover { color: var(--color-cloud); }
+  .catalogue-univers > a:hover::after { transform: scaleX(1); }
+  .catalogue-commandes .catalogue-filter-panel > summary:hover,
+  .catalogue-grille [data-product-card]:hover,
+  .catalogue-grille > div > button[aria-pressed="false"]:hover { border-color: var(--color-contour); }
+  .catalogue-grille [data-product-card]:hover h3 { text-decoration: underline; text-underline-offset: .2em; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .catalogue-univers > a::after,
+  .catalogue-commandes summary > svg:last-child,
+  .catalogue-grille [data-card-detail] > svg {
+    transition: transform var(--motion-base) var(--ease);
+  }
+  .catalogue-grille [data-product-card]:is(:focus-visible, :hover) [data-card-detail] > svg {
+    transform: translate(10%, -10%);
+  }
+}

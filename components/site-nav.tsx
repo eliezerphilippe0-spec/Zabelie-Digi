@@ -147,7 +147,7 @@ export async function SiteNav({ activeHref, searchContext, searchPending = false
 
   return (
     <>
-    <HeaderShell className="sticky top-0 z-(--z-header) bg-chrome text-on-chrome">
+    <HeaderShell className="marketplace-header sticky top-0 z-(--z-header) bg-chrome text-on-chrome">
       {/* Studio de création (D6, docs/70) : les brouillons locaux d'un autre
           compte, ou de tout le monde après la déconnexion, quittent l'appareil. */}
       <PurgeBrouillonsCreation garder={user?.id ?? null} />
@@ -223,7 +223,12 @@ export async function SiteNav({ activeHref, searchContext, searchPending = false
             </Link>
           )}
 
-          <Link href="/mes-achats" className="hidden min-h-11 shrink-0 items-center rounded-xl px-2 text-sm font-semibold hover:bg-on-chrome/10 lg:inline-flex">{t(lang, "purchases.title")}</Link>
+          <Link href="/mes-achats" className="hidden min-h-11 shrink-0 items-center gap-2 rounded-xl px-2 text-sm font-semibold hover:bg-on-chrome/10 lg:inline-flex">
+            <Icone taille={24}>
+              <path d="m3.5 7 8.5-4 8.5 4v10L12 21l-8.5-4zM3.5 7 12 11l8.5-4M12 11v10M8 5l8.5 4v3" />
+            </Icone>
+            {t(lang, "purchases.title")}
+          </Link>
           <AccountMenu label={t(lang, "nav.account")} className="hidden md:block">{liensCompte}</AccountMenu>
         </div>
 
