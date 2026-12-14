@@ -271,7 +271,7 @@ export default async function CataloguePage({
           <h1>{selection ? t(lang, selection.title) : t(lang, "catalog.title")}</h1>
           <p className="text-sm whitespace-nowrap text-mist tabular-nums">
             {totalExact ? total : `≥ ${total}`} {tn(lang, total, "catalog.results.one", "catalog.results")}
-            {q && <span className="sr-only"> {t(lang, "catalog.for")} « {q} »</span>}
+            {q && <span className="sr-only"> {t(lang, "catalog.for")} « {q} »</span>}.
           </p>
         </div>
         {universe === "services" && (
