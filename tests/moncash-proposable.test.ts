@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { monCashDirectProposable } from "../lib/payment-availability";
+import { monCashDirectProposable, paiementEnLigneProposable } from "../lib/payment-availability";
 
 /**
  * ON NE PROPOSE PAS UN RAIL QU'ON NE PEUT PAS ENCAISSER (audit 2026-11-10, P0-2).
@@ -18,6 +18,15 @@ import { monCashDirectProposable } from "../lib/payment-availability";
  */
 const ID = { MONCASH_CLIENT_ID: "id-de-test", MONCASH_CLIENT_SECRET: "secret-de-test" };
 const env = (e: Record<string, string>) => ({ NODE_ENV: "test", ...e }) as NodeJS.ProcessEnv;
+
+test("l’état public des offres payantes reflète les moyens réellement proposés en production", () => {
+  const prod = { VERCEL_ENV: "production" };
+  assert.equal(paiementEnLigneProposable(env(prod)), false);
+  assert.equal(paiementEnLigneProposable(env({ ...prod, ...ID, MONCASH_MODE: "sandbox" })), false);
+  assert.equal(paiementEnLigneProposable(env({ ...prod, ...ID, MONCASH_MODE: "production" })), true);
+  assert.equal(paiementEnLigneProposable(env({ ...prod, ZELLE_RECIPIENT: "test" })), false);
+  assert.equal(paiementEnLigneProposable(env({ ...prod, ZELLE_RECIPIENT: "test", USD_HTG_RATE: "132" })), true);
+});
 
 test("hors production, MonCash direct reste proposé même sans rien de configuré", () => {
   for (const vercel of [undefined, "preview", "development", ""]) {

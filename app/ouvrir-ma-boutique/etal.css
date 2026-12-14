@@ -92,7 +92,10 @@
 .page-etal .etal-evitement:focus-visible { translate: 0 0; }
 
 /* ------------------------------------------------------------------ folio -- */
-.page-etal .etal-folio-bande { position: fixed; top: 0; left: 0; z-index: var(--z-modal); padding: 12px var(--etal-gouttiere); pointer-events: none; }
+.page-etal .etal-folio-bande { position: fixed; top: 0; right: 0; z-index: var(--z-modal); padding: 12px var(--etal-gouttiere); pointer-events: none; }
+.page-etal .etal-colophon-petit .etal-lien,
+.page-etal .etal-colophon-liens .etal-lien { display: inline-flex; align-items: center; min-height: 44px; }
+.page-etal :is(input, a) { scroll-margin-block: 5rem; }
 .page-etal .etal-folio {
   --folio-encre: var(--etal-indigo);
   --folio-fond: var(--etal-papier);

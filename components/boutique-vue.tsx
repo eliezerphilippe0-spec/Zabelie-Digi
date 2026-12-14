@@ -18,6 +18,8 @@ import { EtatVide } from "@/components/etat-vide";
 import { signauxBoutique } from "@/lib/reputation-boutique";
 import { reputationLibelles } from "@/lib/reputation-libelles";
 import { ReputationBoutique } from "@/components/reputation-boutique";
+import { qualiteOffre } from "@/lib/qualite-offre";
+import { estOffreEssai } from "@/lib/offre-essai";
 
 /**
  * LA VITRINE D'UN VENDEUR — une vue, deux adresses.
@@ -48,6 +50,9 @@ export async function BoutiqueVue({
     : [];
 
   const initials = creator.displayName.slice(0, 2).toUpperCase();
+  const rayons = [...new Set(creator.products
+    .filter(p => p.creatorId === creator.id && !estOffreEssai(p.slug))
+    .map(p => p.category.trim()).filter(Boolean))].slice(0, 3);
   const [pixels, signaux] = await Promise.all([
     lirePixelsVendeur(creator.id),
     signauxBoutique(creator.id, creator.products),
@@ -116,6 +121,12 @@ export async function BoutiqueVue({
           </div>
         )}
 
+        {rayons.length > 0 && (
+          <p className="mt-4 text-sm wrap-anywhere">
+            <span className="font-semibold">{qualiteOffre[lang].rayons}</span> · {rayons.join(" · ")}
+          </p>
+        )}
+
         {creator.bio && (
           <p className="mt-5 max-w-2xl whitespace-pre-line break-words text-sm leading-relaxed text-mist sm:text-base">{creator.bio}</p>
         )}
@@ -127,12 +138,13 @@ export async function BoutiqueVue({
             <span className="font-semibold text-cloud">
               {t(lang, "zone.seller.label")}
             </span>{" "}
-            : {cheminVendeur
+            · {cheminVendeur
               .slice()
               .reverse()
               .map((z) => libelleZone(z, lang))
               .join(", ")}
             {creator.pwenRepe ? ` · ${creator.pwenRepe}` : ""}
+            <span className="mt-1 block text-xs">{qualiteOffre[lang].zone}</span>
           </p>
         )}
 

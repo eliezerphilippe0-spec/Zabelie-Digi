@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { isTopupFirstPartyEnabled } from "@/lib/topup-flag";
 import { t, type Lang } from "@/lib/i18n";
-import { CATALOGUE_UNIVERSES, universeHref, type CatalogueUniverse } from "@/lib/catalogue-universes";
+import { CATALOGUE_UNIVERSES, ordreVitrine, universeHref } from "@/lib/catalogue-universes";
+import type { ProductKind } from "@/lib/product-kind";
 
 /**
  * Icône illustrée d'un univers (accueil vivant, V-22) : une forme pleine en
@@ -19,7 +20,7 @@ function UniverseArt({ index }: { index: number }) {
   return <span className="universe-art"><svg viewBox="0 0 64 64" width="64" height="64" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{formes[index]}</svg></span>;
 }
 
-export function MarketplaceUniverses({ lang }: { lang: Lang }) {
+export function MarketplaceUniverses({ lang, offres }: { lang: Lang; offres?: { kind: ProductKind }[] }) {
   /* Audit du 2026-10-17 : la carte disait « Recharges actuellement
    * indisponibles » en plein accueil. Une vitrine ne montre que ce qui
    * s'achète ; la carte revient d'elle-même quand les recharges ouvrent.
@@ -28,7 +29,7 @@ export function MarketplaceUniverses({ lang }: { lang: Lang }) {
   return <section className="marketplace-universes mx-auto max-w-6xl px-5 py-7" aria-labelledby="shop-universes">
     <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 id="shop-universes">{t(lang, "universe.heading")}</h2><Link href="/categories" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">{t(lang, "directory.title")}</Link></div>
     <div className={recharges ? "universe-grid" : "universe-grid universe-grid-trois"}>
-      {(Object.keys(CATALOGUE_UNIVERSES) as CatalogueUniverse[]).map((key, index) => <Link key={key} href={universeHref(key)} className="group flex flex-col bg-ink p-4 sm:p-5 transition hover:bg-surface-neutral">
+      {ordreVitrine(offres).map(({ key, index }) => <Link key={key} href={universeHref(key)} className="group flex flex-col bg-ink p-4 sm:p-5 transition hover:bg-surface-neutral">
         <UniverseArt index={index} />
         <span className="flex items-center justify-between gap-3 text-sm font-bold sm:text-base">{t(lang, CATALOGUE_UNIVERSES[key].title)}<span aria-hidden="true" className="transition group-hover:translate-x-1">↗</span></span>
         <span className="mt-2 text-xs leading-relaxed sm:text-sm text-mist">{t(lang, CATALOGUE_UNIVERSES[key].description)}</span>

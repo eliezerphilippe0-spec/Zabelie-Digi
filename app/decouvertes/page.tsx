@@ -21,6 +21,11 @@ import "./decouvertes.css";
 
 export const dynamic = "force-dynamic";
 
+export async function generateMetadata() {
+  const c = decouverteCopy(await getLang());
+  return { title: c.title, description: c.privacy, alternates: { canonical: "/decouvertes" }, robots: { index: false, follow: true } };
+}
+
 const onglets = ["personnel", "saison", "tendances", "promos"] as const;
 
 async function promotions(produits: ProductView[]) {

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AddToCart } from "@/components/add-to-cart";
+import { estOffreEssai, libelleEssai } from "@/lib/offre-essai";
 import type { Lang } from "@/lib/i18n";
 import type { ShoppingCopy } from "@/lib/shopping-ai-copy";
 import type { ShoppingIntent, ShoppingResult } from "@/lib/shopping-ai";
@@ -20,8 +21,8 @@ const PROXIMITE_LIBELLE: Record<NiveauProximite, "proxKatye" | "proxKomin" | "pr
 /** Quand le niveau vient des zones où le vendeur DÉCLARE livrer : le libellé l'attribue au vendeur. Seuls les niveaux proches ont une desserte. */
 const DESSERTE_LIBELLE = { katye: "desserteKatye", komin: "desserteKomin", depatman: "desserteDepatman" } as const;
 
-export function ShoppingAssistant({ lang, labels, conversational, sellerId, kindOptions, defaultLocation = "", communes, discovery }: {
-  communes: string[]; discovery: boolean;
+export function ShoppingAssistant({ lang, labels, conversational, sellerId, kindOptions, defaultLocation = "", communes, discovery, paiementFerme }: {
+  communes: string[]; discovery: boolean; paiementFerme: string | null;
   lang: Lang; labels: ShoppingCopy; conversational: boolean; sellerId?: string; kindOptions: { value: ProductKind; label: string }[];
   /** La zone que l'acheteur a mémorisée (cookie), en toutes lettres : préremplie, visible et modifiable. */
   defaultLocation?: string;
@@ -45,7 +46,7 @@ export function ShoppingAssistant({ lang, labels, conversational, sellerId, kind
   }
   function prefill() {
     if (!message.trim() || busy) return;
-    const lecture = lirePhraseAchat(message, intent);
+    const lecture = lirePhraseAchat(message, intent, communes);
     edit(lecture.intent);
     if (lecture.alerte) { setNotice(labels[lecture.alerte]); return; }
     setNotice(labels.review);
@@ -74,7 +75,7 @@ export function ShoppingAssistant({ lang, labels, conversational, sellerId, kind
     finally { sending.current = false; setBusy(false); }
   }
 
-  return <div className="space-y-6">
+  return <div className="space-y-6 noscript:hidden">
     <div className="grid items-start gap-5 lg:grid-cols-[2fr_3fr]">
       <section className="rounded-card border border-line bg-surface p-4 sm:p-5" aria-labelledby="shopping-phrase-title">
         <h2 id="shopping-phrase-title" className="titre-bloc"><label htmlFor="shopping-message">{labels.phrase}</label></h2>
@@ -104,14 +105,14 @@ export function ShoppingAssistant({ lang, labels, conversational, sellerId, kind
           <fieldset disabled={busy} className="grid min-w-0 gap-4 sm:grid-cols-2 sm:items-end">
             <label className="text-sm font-semibold">{labels.query}<input value={intent.query} onChange={e => edit({ query: e.target.value })} maxLength={160} required className={FIELD} /></label>
             <label className="text-sm font-semibold">{labels.budgetHtg}<input type="number" inputMode="numeric" min={0} max={2147483647} step={1} value={intent.budgetHtg ?? ""} onChange={e => edit({ budgetHtg: e.target.value === "" ? null : Number(e.target.value) })} required className={FIELD} /></label>
-            <label className="text-sm font-semibold">{labels.location}<input list="shopping-communes" value={intent.location} onChange={e => edit({ location: e.target.value })} maxLength={120} required className={FIELD} /></label>
+            <label className="text-sm font-semibold">{labels.location}<input list="shopping-communes" value={intent.location} onChange={e => edit({ location: e.target.value })} maxLength={120} className={FIELD} /></label>
             <label className="text-sm font-semibold">{labels.occasion}
               <select className={FIELD} value={intent.occasion ?? ""} onChange={e => edit({ occasion: estOccasion(e.target.value) ? e.target.value : null })}>
                 <option value="">{labels.none}</option>
                 {OCCASIONS.map(o => <option value={o} key={o}>{labels[o]}</option>)}
               </select>
             </label>
-            <label className="text-sm font-semibold">{labels.need}<input value={intent.need} onChange={e => edit({ need: e.target.value })} maxLength={300} required={!intent.occasion} className={FIELD} /></label>
+            <label className="text-sm font-semibold">{labels.need}<input value={intent.need} onChange={e => edit({ need: e.target.value })} maxLength={300} className={FIELD} /></label>
             <label className="text-sm font-semibold">{labels.type}<select value={intent.kind ?? ""} onChange={e => edit({ kind: isProductKind(e.target.value) ? e.target.value : null })} className={FIELD}>
               <option value="">{labels.allTypes}</option>
               {kindOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -158,14 +159,16 @@ export function ShoppingAssistant({ lang, labels, conversational, sellerId, kind
               <div><dt className="text-mist">{labels.sellerFacts}</dt><dd className="break-words">{p.description || labels.noDescription}</dd></div>
             </dl>
             <Link href={discovery ? "/decouvrir/" + encodeURIComponent(p.slug) : `${lang === "fr" || lang === "ht" ? `/${lang}` : ""}/produit/${encodeURIComponent(p.slug)}`}
-              prefetch={false} className="bouton bouton-secondaire mt-5 w-full">{discovery ? labels.open : labels.choose}</Link>
-            <p className="mt-2 text-xs text-mist">{labels.details}</p>
+              prefetch={false} className="bouton bouton-secondaire mt-5 w-full">
+              {discovery || paiementFerme || !p.priceHtg || estOffreEssai(p.slug) ? labels.open : labels.choose}
+            </Link>
+            <p className="mt-2 text-xs text-mist">{estOffreEssai(p.slug) ? libelleEssai[lang] : paiementFerme && p.priceHtg > 0 ? paiementFerme : labels.details}</p>
             {isDownloadable(p.kind) ? <p className="mt-2 text-xs text-mist">{labels.digitalNote}</p> : null}
             <AddToCart productId={p.id} labels={{ add: labels.add, adding: labels.adding, added: labels.added, seeCart: labels.seeCart, signin: labels.signin, error: labels.error }} />
           </article>)}
         </div>
-        <p className="mt-5 text-sm text-mist">{labels.finalPrice}</p>
-        <p className="mt-3 text-sm text-mist">{labels.handover}</p>
+        {!paiementFerme && <p className="mt-5 text-sm text-mist">{labels.finalPrice}</p>}
+        {result.recommendations.some(p => isTrackedStockKind(p.kind)) && <p className="mt-3 text-sm text-mist">{labels.handover}</p>}
       </> : <p className="mt-4 text-mist">{labels.empty} <Link href="/catalogue" className="underline">{labels.catalog}</Link></p>}
     </section> : null}
   </div>;

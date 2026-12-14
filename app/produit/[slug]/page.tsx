@@ -9,7 +9,11 @@ import { RememberPublicListing } from "@/components/offline-marketplace";
 import { ProductCommitmentDetails } from "@/components/product-commitment-details";
 import { getProductCommitments } from "@/lib/product-commitments-server";
 import { marketplaceCopy } from "@/lib/marketplace-copy";
-import { presentationFiche } from "@/lib/fiche-acheteur";
+import { presentationFiche, reperesFiche } from "@/lib/fiche-acheteur";
+import { RepereOffre } from "@/components/repere-offre";
+import { estOffreEssai, libelleEssai } from "@/lib/offre-essai";
+import { RetourCatalogue } from "@/components/retour-catalogue";
+import { EtatOffre } from "@/components/etat-offre";
 import { headers } from "next/headers";
 import { getPublicDigitalRelease } from "@/lib/digital-studio-server";
 import { DigitalOfferPreview } from "@/components/digital-offer-preview";
@@ -56,7 +60,7 @@ import { kobaraProposable, monCashDirectProposable, stripeProposable } from "@/l
 import { usdCentsFromHtg, formatUsd } from "@/lib/payment-utils";
 import { ShareButtons } from "@/components/share-buttons";
 import { MessageForm } from "@/components/message-form";
-import { coverUrlAt, COVER_WIDTHS } from "@/lib/product-image";
+import { coverUrlAt, COVER_WIDTHS, photosCarte } from "@/lib/product-image";
 import { getLang } from "@/lib/i18n-server";
 import { metaLangue } from "@/lib/langue-url";
 import { t, tn, type Lang } from "@/lib/i18n";
@@ -96,17 +100,20 @@ export async function generateMetadata({
   if (!product) return { title: "Produit introuvable — Zabelie" };
   const langue = metaLangue(`/produit/${product.slug}`, lang);
 
-  const price = formatHTG(product.priceHTG);
-  const title = `${product.title} — ${price}`;
+  const essai = estOffreEssai(product.slug);
+  const price = essai ? libelleEssai[lang] : formatHTG(product.priceHTG);
+  const title = `${product.title} · ${price}`;
   // Le prix et le vendeur AVANT le descriptif : c'est ce qui décide le clic
   // dans un fil de discussion, et WhatsApp tronque tôt.
   const blurb = product.blurb.replace(/\s+/g, " ").trim();
-  const description = `${price} · par ${product.creator}${blurb ? `. ${blurb}` : ""}`;
+  const resume = `${price} · ${t(lang, "product.by")} ${product.creator}${blurb ? `. ${blurb}` : ""}`;
+  const description = resume.length > 160 ? resume.slice(0, 159) + "…" : resume;
 
   return {
     title,
-    description: description.length > 200 ? description.slice(0, 197) + "…" : description,
+    description,
     ...langue,
+    robots: essai ? { index: false, follow: true } : langue.robots,
     openGraph: {
       title,
       description,
@@ -127,7 +134,8 @@ export async function generateMetadata({
 // échouer la compilation à l'ajout de l'anglais. Ici le compilateur a bien
 // énuméré le site — parce que la valeur qui entre EST un `Lang`. Un
 // `lang as "fr" | "ht"` serait passé en silence.
-function buildBuyOptions(lang: Lang, priceHTG: number): BuyOption[] {
+function buildBuyOptions(lang: Lang, priceHTG: number, essai: boolean): BuyOption[] {
+  if (essai) return [];
   /* PRODUIT GRATUIT (0087) — un SEUL bouton, et aucun rail de paiement.
    *
    * ⚠️ C'est la réparation d'un défaut mesuré le 2026-08-21. L'accueil porte un
@@ -242,9 +250,7 @@ export default async function ProductPage({
   const [product, lang] = await Promise.all([getProductView(slug), getLang()]);
   if (!product) notFound();
 
-  const digitalRelease = isDownloadable(product.kind) ? await getPublicDigitalRelease(product.id) : null;
-  const digital = isDownloadable(product.kind) ? (await getDigitalDetails([product.id]))?.get(product.id) : undefined;
-  const [reviews, physical, medias, compareHtg, flash] = await Promise.all([
+  const [reviews, physical, medias, compareHtg, flash, digitalRelease, digitalDetails] = await Promise.all([
     product.creatorId ? getProductReviews(product.id) : Promise.resolve([]),
     getPhysicalView(product.id),
     // Galerie V-1A — [] en démo, [] tant que 0073 n'est pas appliquée.
@@ -259,7 +265,10 @@ export default async function ProductPage({
     isSupabaseConfigured()
       ? createClient().then((c) => offreFlashActive(c, product.id))
       : Promise.resolve(null),
+    isDownloadable(product.kind) ? getPublicDigitalRelease(product.id) : null,
+    isDownloadable(product.kind) ? getDigitalDetails([product.id]) : null,
   ]);
+  const digital = digitalDetails?.get(product.id);
   /* Barre « déjà pris » des ventes flash : même comptage que le
    * checkout (`flashEpuisee`). Seulement si l'offre a un plafond ; `null` si
    * le comptage échoue — la barre ne s'affiche pas plutôt que de mentir. */
@@ -267,7 +276,8 @@ export default async function ProductPage({
   /* AUCUN RAIL À PROPOSER (P0-2) : MonCash direct fermé sur une production non
    * configurée, et aucun autre rail activé. Le bloc d'achat le DIT au lieu de
    * rendre un bouton qui échouerait, ou pas de bouton du tout sans un mot. */
-  const aucunRail = buildBuyOptions(lang, flash ? flash.prixFlashHtg : product.priceHTG).length === 0;
+  const essai = estOffreEssai(product.slug);
+  const aucunRail = buildBuyOptions(lang, flash ? flash.prixFlashHtg : product.priceHTG, essai).length === 0;
 
   /* Âge minimum (0115) — lu en base par l'ascendance du rayon, jamais déduit
    * du slug ici. Une lecture en échec rend 0 : la fiche n'affiche alors ni
@@ -367,21 +377,30 @@ export default async function ProductPage({
     signin: t(lang, "nav.login"),
     error: t(lang, "error.generic"),
   };
+  const reperes = reperesFiche[lang];
+  const actionsPanier = (
+    <div className="noscript:hidden">
+      <AddToCart productId={product.id} labels={libellesPanier} connecte={Boolean(visiteur)} />
+      {essayage && <EssayageBouton produitId={product.id} labels={libellesEssayage(lang, product.title)} panier={libellesPanier} />}
+    </div>
+  );
 
   return (
     <div className="bg-grain min-h-dvh">
       <RememberPublicListing slug={product.slug} title={product.title} priceHTG={flash ? flash.prixFlashHtg : product.priceHTG}/>
+      {!aucunRail && !essai && (
       <script nonce={(await headers()).get("x-zabelie-nonce") ?? undefined}
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
+      )}
       <SiteNav />
 
       <main id="main">
       <section className="mx-auto grid max-w-6xl gap-4 px-5 pb-16 pt-2 lg:grid-cols-2 lg:gap-x-10 lg:pt-5">
-        <Link href="/catalogue" className="inline-flex min-h-11 items-center justify-self-start text-sm text-mist hover:text-cloud lg:col-span-2">
+        <RetourCatalogue>
           {t(lang, "product.back")}
-        </Link>
+        </RetourCatalogue>
         {/* Visuel — la photo du vendeur si elle existe, sinon le dégradé.
             `cover_url` existait depuis 0001 et l'upload depuis 0039, mais
             aucune surface ne la lisait : le vendeur téléversait une photo
@@ -396,6 +415,7 @@ export default async function ProductPage({
                exactement comme avant. */
             <GalerieProduit
               couverture={coverUrlAt(product.coverUrl, COVER_WIDTHS.detail)}
+              petitesTailles={photosCarte(product.coverUrl)}
               medias={medias.filter((m) => m.kind === "image").map((m) => m.url)}
               video={medias.find((m) => m.kind === "video")?.url ?? null}
               videoLabel={t(lang, "product.video.seller")}
@@ -440,7 +460,7 @@ export default async function ProductPage({
               rendu vers y = 1 000 px sur un téléphone, après la description, les
               caractéristiques et la compatibilité. Seul l'ordre change : flash,
               rabais et prix gardent leurs sources. */}
-          <div className="mt-4" data-zone-prix>
+          <div className="mt-2" data-zone-prix>
           {/* Rabais V-4 : l'ancien prix barré est un prix RÉELLEMENT
               pratiqué (contrainte + RPC de 0075 — jamais une saisie libre). */}
           {/* Vente flash (0080) : prime sur le rabais — deux barrés
@@ -474,6 +494,7 @@ export default async function ProductPage({
           )}
           {/* Prix en plein (audit UX 2026-09-02, #7) : le chiffre qui décide
               l'achat ne se rend pas en dégradé transparent. */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <p className="numeric text-3xl">
             {physical && physical.variants.length > 1 && !flash ? <span className="mr-2 text-sm font-normal">{t(lang, "product.price.from")}{" "}</span> : null}
             {/* L'équivalent ≈USD porte sur le prix RÉELLEMENT affiché et
@@ -488,6 +509,8 @@ export default async function ProductPage({
               </span>
             )}
           </p>
+          {aucunRail && <EtatOffre lang={lang} slug={product.slug} prix={flash ? flash.prixFlashHtg : product.priceHTG} />}
+          </div>
           {/* Preuve sociale À CÔTÉ du prix : c'est là que l'hésitation se joue. */}
           {(product.ratingAvg !== null || product.sales > 0) && (
             <p className="mt-1 text-sm text-mist">
@@ -506,6 +529,19 @@ export default async function ProductPage({
             </p>
           )}
           </div>
+          {aucunRail ? (
+            <div>
+              {actionsPanier}
+              {product.creatorId && !estVendeur && (
+                <Link href={visiteur ? "#contacter-vendeur" : connexionVendeur}
+                  className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
+                  {t(lang, visiteur ? "msg.ask.title" : "msg.login")}
+                </Link>
+              )}
+            </div>
+          ) : (
+            <a href="#acheter" className="bouton bouton-secondaire mt-2 hidden lg:inline-flex">{reperes.voir}</a>
+          )}
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-mist">
             {product.creatorId ? (
               <Link
@@ -527,6 +563,9 @@ export default async function ProductPage({
               </Link>
             )}
           </div>
+          <RepereOffre lang={lang} produit={product} physique={physical} engagement={engagement}
+            tarifFlash={flash?.prixFlashHtg} conditions={zoneRemise} fichier={digital}
+            manifeste={digitalRelease?.manifest} />
           <p className="mt-3 whitespace-pre-line text-base leading-7 text-mist">{product.blurb}</p>
 
           {isService(product.kind, product.id) && product.serviceIncludes.length > 0 && (
@@ -633,7 +672,7 @@ export default async function ProductPage({
                 variants={physical?.variants.map(v => ({ ...v,
                   priceHTG: flash ? flash.prixFlashHtg : v.priceHTG,
                   compareHTG: flash ? v.priceHTG : v.compareHTG,
-                  options: buildBuyOptions(lang, flash ? flash.prixFlashHtg : v.priceHTG),
+                  options: buildBuyOptions(lang, flash ? flash.prixFlashHtg : v.priceHTG, essai),
                 }))}
                 stockLabels={{
                   chooseVariant: t(lang, "product.stock.choose"),
@@ -643,7 +682,7 @@ export default async function ProductPage({
                   variantOut: t(lang, "product.stock.variantOut"),
                   variantDefault: t(lang, "product.variant.default"),
                 }}
-                options={buildBuyOptions(lang, flash ? flash.prixFlashHtg : product.priceHTG)}
+                options={buildBuyOptions(lang, flash ? flash.prixFlashHtg : product.priceHTG, essai)}
                 othersLabel={t(lang, "pay.other")}
                 loadingLabel={t(lang, "pay.redirect")}
                 coupon={{
@@ -704,7 +743,7 @@ export default async function ProductPage({
                   même phrase y sèmerait un doute au lieu de le lever. Le test
                   `isDownloadable` porte la distinction — comparaison de type
                   hors de `lib/product-kind.ts` interdite (CLAUDE.md). */}
-              {!isDownloadable(product.kind, product.id) && (
+              {!aucunRail && !isDownloadable(product.kind, product.id) && (
                 <p className="mt-3 flex items-start gap-2 text-xs text-mist">
                   <Icone taille={16} className="mt-0.5 stroke-success">
                     <path d="M4 8h16v11H4zM8 8V6a4 4 0 018 0v2" />
@@ -716,8 +755,7 @@ export default async function ProductPage({
               {/* Le panier ne remplace pas l'achat direct : il ajoute le cas
                   « je prends plusieurs choses ». Bouton secondaire, sous le
                   primaire — la hiérarchie dit le chemin recommandé. */}
-              <AddToCart productId={product.id} labels={libellesPanier} connecte={Boolean(visiteur)} />
-              {essayage && <EssayageBouton produitId={product.id} labels={libellesEssayage(lang, product.title)} panier={libellesPanier} />}
+              {!aucunRail && actionsPanier}
             </div>
             {/* Réassurance générale APRÈS le bouton (V-28 A20) : la remise, qu'il
                 faut lire avant de payer, reste au-dessus. */}
@@ -804,7 +842,7 @@ export default async function ProductPage({
           <ProductOffers offers={relatedOffers} copy={offerCopy(lang)}/>
           {digitalRelease && <DigitalOfferPreview manifest={digitalRelease.manifest} lang={lang}/>}
           {isDownloadable(product.kind) && <section className="mt-6 rounded-xl border border-line bg-surface p-5" aria-labelledby="digital-details-title">
-            <h2 id="digital-details-title">{t(lang, "digital.title")}</h2>
+            <h2 className="scroll-mt-52" id="digital-details-title">{t(lang, "digital.title")}</h2>
             {digital && DIGITAL_DETAIL_FIELDS.some((key) => digital[key]) && <>
               <dl className="mt-4 grid gap-4 sm:grid-cols-2">
                 {DIGITAL_DETAIL_FIELDS.filter((key) => digital[key]).map((key) => <div key={key} className={key === "contents" || key === "license" ? "sm:col-span-2" : ""}>
@@ -827,13 +865,13 @@ export default async function ProductPage({
           )}
 
           <ul className="mt-6 space-y-2 text-sm text-mist">
-            <li>{t(lang, "product.secure")}</li>
+            {!aucunRail && <li>{t(lang, "product.secure")}</li>}
             {/* Promesse d'escrow, formulée sur l'ARGENT (jamais sur la qualité
                 du vendeur, ce qui déclencherait promesse-vendeur) et adossée au
                 vrai : maturation J+7 (0006), fenêtre qui « laisse le temps d'un
                 remboursement » (vendeur.retrait.regle), sans « remboursement
                 garanti » (faq.a5). Vraie pour tous les product_kind. */}
-            <li>{t(lang, "product.protege")}</li>
+            {!aucunRail && <li>{t(lang, "product.protege")}</li>}
             {/* Ligne de mode de remise. Absente sur un produit physique : la
                 mention de livraison sous le prix dit déjà ce que le vendeur
                 déclare, et rien d'autre n'est vrai — Zabelie ne livre pas.
@@ -878,12 +916,15 @@ export default async function ProductPage({
             </div>
           )}
 
-          <div className="mt-6"><CollectionAction kind="favorites" id={product.id} lang={lang}/></div>
-          {!estVendeur && <AlertePrix compte={visiteur?.id} id={product.id} lang={lang} />}
+          <div id="favoris" className="mt-6 scroll-mt-52 noscript:hidden">
+            {!visiteur && product.creatorId && <p className="mb-2 text-sm text-mist">{reperes.compte}</p>}
+            <CollectionAction kind="favorites" id={product.id} lang={lang}/>
+          </div>
+          {!estVendeur && <div id="alerte-prix" className="scroll-mt-52 noscript:hidden"><AlertePrix compte={visiteur?.id} id={product.id} lang={lang} /></div>}
           <div className="mt-6">
             <ShareButtons
               path={`/produit/${product.slug}`}
-              text={`${product.title}, ${formatHTG(product.priceHTG)} ${t(lang, "product.share")}`}
+              text={`${product.title}, ${essai ? libelleEssai[lang] : formatHTG(product.priceHTG)} ${t(lang, "product.share")}`}
               waLabel={t(lang, "share.wa")}
               copyLabel={t(lang, "share.copy")}
               copiedLabel={t(lang, "share.copied")}

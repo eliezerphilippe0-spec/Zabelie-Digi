@@ -13,12 +13,16 @@ export function CollectionToggle({ kind, id, initial, authenticated, labels }: {
   const [saved, setSaved] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  function connexion() {
+    const ancre = kind === "favorites" && document.getElementById("favoris") ? "#favoris" : "";
+    router.push("/connexion?next=" + encodeURIComponent(location.pathname + location.search + ancre));
+  }
   async function toggle() {
-    if (!authenticated) { router.push(`/connexion?next=${encodeURIComponent(location.pathname + location.search)}`); return; }
+    if (!authenticated) { connexion(); return; }
     setBusy(true); setError(false);
     try {
       const res = await fetch("/api/collections", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, id, saved: !saved }) });
-      if (res.status === 401) { router.push(`/connexion?next=${encodeURIComponent(location.pathname + location.search)}`); return; }
+      if (res.status === 401) { connexion(); return; }
       const data = await res.json();
       if (!res.ok || typeof data.saved !== "boolean") { setError(true); return; }
       setSaved(data.saved); router.refresh();

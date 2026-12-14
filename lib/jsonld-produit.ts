@@ -1,6 +1,6 @@
 import type { ProductView } from "./products";
 import { siteUrl } from "./site-url";
-import { isDownloadable, isService } from "./product-kind";
+import { isDownloadable, isService, isTrackedStockKind } from "./product-kind";
 
 /**
  * JSON-LD `Product` + `Offer` (+ `AggregateRating`) pour `/produit/[slug]`.
@@ -16,9 +16,8 @@ import { isDownloadable, isService } from "./product-kind";
  *   actif) — jamais une valeur client. Même règle que le checkout.
  * • `priceCurrency: "HTG"` : la gourde, code ISO 4217. Le rail USD est un
  *   affichage indicatif (`docs/03`), il ne figure pas ici.
- * • `availability` vient du STOCK RÉEL pour un produit physique
- *   (`disponible`), et vaut « en stock » pour un fichier ou une prestation —
- *   un fichier ne s'épuise pas, une prestation se réserve.
+ * • Seuls les fichiers et les articles dont le stock est connu donnent une
+ *   disponibilité. Pour les prestations, le vendeur confirme un créneau.
  * • `AggregateRating` n'est émis QUE s'il existe au moins un avis. Un
  *   `ratingValue` sur zéro avis est une note inventée ; et `0008` garantit
  *   qu'un avis vient d'une commande PAYÉE, une seule par commande — c'est ce
@@ -38,14 +37,12 @@ export function jsonLdProduit(p: ProductView, offre: OffreProduit): Record<strin
   const base = siteUrl();
   const url = `${base}/produit/${p.slug}`;
 
-  // Un fichier ne s'épuise pas ; une prestation se réserve. Seul le physique
-  // porte un stock — et s'il est à zéro, le dire vaut mieux que le taire.
-  const sansStock = isDownloadable(p.kind, p.id) || isService(p.kind, p.id);
-  const enStock = sansStock ? true : offre.disponible !== false;
+  const enStock = isDownloadable(p.kind, p.id) ? true
+    : isTrackedStockKind(p.kind, p.id) ? offre.disponible : null;
 
   const produit: Record<string, unknown> = {
     "@context": "https://schema.org",
-    "@type": "Product",
+    "@type": isService(p.kind, p.id) ? "Service" : "Product",
     name: p.title,
     description: p.blurb,
     url,
@@ -56,9 +53,9 @@ export function jsonLdProduit(p: ProductView, offre: OffreProduit): Record<strin
       url,
       price: String(offre.prixHtg),
       priceCurrency: "HTG",
-      availability: enStock
-        ? "https://schema.org/InStock"
-        : "https://schema.org/OutOfStock",
+      ...(enStock === null ? {} : {
+        availability: enStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+      }),
       seller: { "@type": "Organization", name: p.creator },
     },
   };

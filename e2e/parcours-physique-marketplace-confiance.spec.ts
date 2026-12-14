@@ -15,7 +15,9 @@ test("seller saves delivery declarations and an explicit availability check", as
   await row.getByLabel("Je viens de vérifier la disponibilité").check();
   await row.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(row.getByRole("status")).toHaveText("Enregistré");
+  await expect(row.getByText(/Prochaine vérification avant le/)).toBeVisible();
   await page.reload();
+  await expect(row.getByText(/Prochaine vérification avant le/)).toBeVisible();
   await row.getByText("Livraison et disponibilité", { exact: true }).click();
   await expect(row.getByLabel("Communes / quartiers desservis")).toHaveValue("Delmas et Pétion-Ville");
   await expect(row.getByLabel("Je viens de vérifier la disponibilité")).not.toBeChecked();

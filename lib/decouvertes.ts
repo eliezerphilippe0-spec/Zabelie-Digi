@@ -1,5 +1,5 @@
 import type { ProductView } from "./products";
-import { cleMot, variantesRecherche } from "./recherche-synonymes";
+import { cleMot, contientSujetIA, sujetIA, variantesRecherche } from "./recherche-synonymes";
 import { jourHaiti } from "./boutik-visites-calcul";
 
 export type Apercu = Pick<ProductView, "slug" | "title" | "category" | "creator" | "priceHTG" | "kind"> & { href: string };
@@ -21,8 +21,10 @@ export function suggerer(texte: string, choix: Apercu[]) {
   const q = cleMot(texte);
   if (!choix.length || q.length < 2 || q.length > 100) return [];
   const variantes = variantesRecherche(q).map(mots).filter(v => v.length > 0);
+  const ia = sujetIA(q);
   return choix.flatMap(p => {
     const titre = cleMot(p.title);
+    if (ia) return contientSujetIA([p.title, p.category, p.creator].join(" ")) ? [{ p, score: titre.includes(q) ? 0 : 1 }] : [];
     const index = mots([p.title, p.category, p.creator].join(" "));
     const rang = variantes.findIndex(v => v.every(m => index.some(t => t.startsWith(m))));
     if (!titre.includes(q) && rang < 0) return [];

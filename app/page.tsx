@@ -20,7 +20,9 @@ import { guideHref } from "@/lib/buying-guides";
 import { getZonesActives } from "@/lib/zones";
 import { getMenuRayons } from "@/lib/taxonomy";
 import { destinationsAccueil } from "@/lib/home-destinations";
-import { chargerSelection, varierVendeurs } from "@/lib/home-sourcing";
+import { chargerSelection, selonFraicheur, varierVendeurs } from "@/lib/home-sourcing";
+import { getProductCommitments } from "@/lib/product-commitments-server";
+import { estOffreEssai } from "@/lib/offre-essai";
 import "./home-discovery.css";
 import "./home-vivant.css";
 import { HomeChantier, HomeLittoral, HomeVitrine } from "@/components/home-vivant";
@@ -82,7 +84,7 @@ function HomeRow({
   cardLabels,
   primary = false,
   subtitle,
-  sell,
+  guide,
   discovery,
 }: {
   id?: string;
@@ -93,8 +95,7 @@ function HomeRow({
   cardLabels: ProductCardLabels;
   primary?: boolean;
   subtitle?: string;
-  /** Catalogue qui démarre : libellé du lien vers `/vendre` sous le sous-titre. */
-  sell?: string;
+  guide?: string;
   discovery: boolean;
 }) {
   if (!rangeeVisible(items.length, primary)) return null;
@@ -103,7 +104,7 @@ function HomeRow({
       <div className="flex items-baseline justify-between gap-4">
         <div>
           <h2>{title}</h2>
-          {subtitle && !sell && <p className="mt-2 text-sm text-mist">{subtitle}</p>}
+          {subtitle && !guide && <p className="mt-2 text-sm text-mist">{subtitle}</p>}
         </div>
         <Link href={href} className="bouton bouton-texte bouton-compact -my-3 shrink-0">
           {more}
@@ -111,13 +112,13 @@ function HomeRow({
       </div>
       <div className={`mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 ${primary && items.length < 4 ? "lg:max-w-3xl" : "md:grid-cols-4 lg:grid-cols-6"}`}>
         {items.map((p) => (
-          <ProductCard discovery={discovery} key={p.slug} product={p} labels={cardLabels} single={primary && items.length === 1} />
+          <ProductCard discovery={discovery} key={p.slug} product={p} labels={cardLabels} priority={primary && items.length === 1} single={primary && items.length === 1} />
         ))}
       </div>
-      {subtitle && sell && <div className="home-sell mt-3 flex flex-wrap items-center gap-x-3 text-sm text-mist">
-        <Icone taille={24}><path d="M3 10v11h18V10M2 10l2-7h16l2 7a3 3 0 0 1-5 1 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-5-1ZM9 21v-6h6v6" /></Icone>
+      {subtitle && guide && <div className="home-sell mt-3 flex flex-wrap items-center gap-x-3 text-sm text-mist">
+        <Icone taille={24}><path d="M4 4h16v13H9l-5 4ZM8 9h8m-8 4h5" /></Icone>
         <p>{subtitle}</p>
-        {sell && <Link href="/vendre" className="inline-flex min-h-11 items-center font-semibold text-cloud underline underline-offset-4">{sell}</Link>}
+        <Link href="/aide#comment" className="inline-flex min-h-11 items-center font-semibold text-cloud underline underline-offset-4">{guide}</Link>
       </div>}
     </section>
   );
@@ -135,8 +136,9 @@ async function produitsAvecVentePayee(): Promise<Map<string, number>> {
   try {
     const admin = createAdminClient();
     const { data, error, count } = await admin.from("orders")
-      .select("product_id, buyer:profiles!orders_buyer_id_fkey!inner(is_test)", { count: "exact" })
-      .eq("status", "paid").eq("buyer.is_test", false).limit(5000);
+      .select("product_id, buyer:profiles!orders_buyer_id_fkey!inner(is_test), payments!payments_order_id_fkey!inner(status)", { count: "exact" })
+      .in("status", ["paid", "delivered"]).eq("buyer.is_test", false).eq("payments.status", "confirmed")
+      .eq("zabelie_payment_is_live", true).gt("amount_htg", 0).limit(5000);
     // Do not turn an incomplete response into exact public counts.
     if (error || !data || count === null || count !== data.length) return compte;
     for (const o of data ?? []) compte.set(o.product_id, (compte.get(o.product_id) ?? 0) + 1);
@@ -182,11 +184,16 @@ export default async function HomePage() {
     catalogue={t(lang, "hero.s1.cta")} labels={HOME_COPY[lang]} guide={guideHref(lang, "acheter-pour-un-proche")} />;
   const offline = marketplaceCopy(lang);
   const decouverte = decouverteCopy(lang);
-  const products = catalogue ?? [];
-  const flash = await ventesFlashAccueil(products);
+  const reelles = catalogue?.filter(p => !estOffreEssai(p.slug)) ?? [];
+  const products = reelles.length ? reelles : catalogue ?? [];
+  const [flash, conditions] = await Promise.all([
+    ventesFlashAccueil(reelles),
+    reelles.length > 1 ? getProductCommitments(reelles.filter(p => !isDownloadable(p.kind)).map(p => p.id)) : null,
+  ]);
+  const vitrine = selonFraicheur(products, conditions);
   const categories = [...new Set(products.map((p) => p.category).filter(Boolean))].slice(0, 6);
   // A single offer stays in the main grid; the hero never repeats it.
-  const featured = products.length > 1 ? products.find((p) => p.coverUrl) ?? products[0] : undefined;
+  const featured = products.length > 1 ? vitrine[0] : undefined;
 
   const cardLabels: ProductCardLabels = {
     kindFile: t(lang, "card.kind.file"),
@@ -202,7 +209,7 @@ export default async function HomePage() {
   };
 
   // Diversifier la sélection principale sans changer l’ordre des nouveautés.
-  const choix = varierVendeurs(products.filter(p => p.id !== featured?.id), featured?.creatorId);
+  const choix = varierVendeurs(vitrine.filter(p => p.id !== featured?.id), featured?.creatorId);
   const { principaux, newest, fichiers, services, free } = allocateHomeRows([
     { key: "principaux", items: choix, limit: 12, primary: true },
     { key: "newest", items: products, limit: 6 },
@@ -326,7 +333,7 @@ export default async function HomePage() {
                 (V-22, remplace V-21 §2 jusqu'à une vraie photo de vendeur·se). */}
             {opening && <HomeVitrine />}
           </div>
-          {featured && <HomeFeatured product={featured} discovery={discovery} label={t(lang, "home.featured")} cta={t(lang, "home.product.cta")} missing={t(lang, "home.photo.missing")} fallback={t(lang, "card.title.fallback")} />}
+          {featured && <HomeFeatured lang={lang} product={featured} discovery={discovery} label={t(lang, "home.featured")} cta={t(lang, "home.product.cta")} missing={t(lang, "home.photo.missing")} fallback={t(lang, "card.title.fallback")} />}
           {!opening && navigation}
         </section>
 
@@ -390,7 +397,7 @@ export default async function HomePage() {
         <VentesFlash lang={lang} offres={flash} produits={products} discovery={discovery} />
         {principaux.length > 0 && (
           <div className="home-premier-ecran">
-            <HomeRow primary title={t(lang, titreSelection(principaux))} discovery={discovery} subtitle={t(lang, demarre ? "home.selection.opening" : "home.selection.sub")} sell={demarre ? t(lang, "home.cta.sell") : undefined} more={t(lang, "home.all")} items={principaux} cardLabels={cardLabels} />
+            <HomeRow primary title={t(lang, titreSelection(principaux))} discovery={discovery} subtitle={t(lang, demarre ? "home.selection.opening" : "home.selection.sub")} guide={demarre ? t(lang, "home.how.buy") : undefined} more={t(lang, "home.all")} items={principaux} cardLabels={cardLabels} />
           </div>
         )}
         {newest.length > 0 && (
@@ -404,7 +411,7 @@ export default async function HomePage() {
           <div className="home-shortcuts">
             <Link href="/decouvertes" prefetch={false}><Icone taille={20}><path d="M12 3l2.7 6.3L21 12l-6.3 2.7L12 21l-2.7-6.3L3 12l6.3-2.7ZM4 3v4M2 5h4" /></Icone>{decouverte.personal}<span aria-hidden="true">↗</span></Link>
             <Link href="/decouvertes?vue=saison" prefetch={false}><Icone taille={20}><path d="M4 5h16v16H4ZM8 3v4m8-4v4M4 10h16m-12 5h3m3 0h2" /></Icone>{decouverte.season}<span aria-hidden="true">↗</span></Link>
-            <Link href="/decouvertes?vue=promos" prefetch={false}><Icone taille={20}><path d="M3 3h9l10 10-9 9L3 12ZM8 7a1 1 0 1 0 0 2 1 1 0 1 0 0-2" /></Icone>{decouverte.deals}<span aria-hidden="true">↗</span></Link>
+            {flash.length > 0 && <Link href="/decouvertes?vue=promos" prefetch={false}><Icone taille={20}><path d="M3 3h9l10 10-9 9L3 12ZM8 7a1 1 0 1 0 0 2 1 1 0 1 0 0-2" /></Icone>{decouverte.deals}<span aria-hidden="true">↗</span></Link>}
             <Link href="/alertes-achat" prefetch={false}><Icone taille={20}><path d="M5 10a7 7 0 0 1 14 0c0 5 2 6 2 7H3c0-1 2-2 2-7ZM10 20a2.5 2.5 0 0 0 4 0" /></Icone>{libellesAlertes(lang).titre}<span aria-hidden="true">↗</span></Link>
             <Link href="/favoris"><Icone taille={20}><path d="M12 21 4 13C-2 7 6 0 12 6c6-6 14 1 8 7Z" /></Icone>{t(lang, "collections.favorites")}<span aria-hidden="true">↗</span></Link>
             <Link href="/boutiques-suivies"><Icone taille={20}><path d="M3 10v11h18V10M2 10l2-7h16l2 7a3 3 0 0 1-5 1 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-5-1ZM9 21v-6h6v6" /></Icone>{t(lang, "collections.shops")}<span aria-hidden="true">↗</span></Link>
@@ -413,7 +420,7 @@ export default async function HomePage() {
           </div>
           <HomeRecent title={offline.offlineTitle} erase={offline.erase} />
         </section>
-        {products.length > 0 && <MarketplaceUniverses lang={lang} />}
+        {products.length > 0 && <MarketplaceUniverses lang={lang} offres={products} />}
         {/* Cible de « Talents » (menu compte + pied de page) : posée sur une
             balise du FLUX, avant la rangée des services, jamais en prop d'une
             rangée qui peut s'effacer. `scroll-mt-32` compense l'en-tête collant. */}

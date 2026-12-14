@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { OCCASIONS, type Occasion } from "@/lib/shopping-ai-phrase";
-import { variantesRecherche } from "@/lib/recherche-synonymes";
+import { contientSujetIA, variantesRecherche } from "@/lib/recherche-synonymes";
 import { PRODUCT_KINDS, compteProximite, type ProductKind } from "@/lib/product-kind";
 // Types et ordre SEULEMENT (aucun import) : le fournisseur IA importe ce module,
 // et le test de confinement interdit tout chemin d'import vers la base.
@@ -41,7 +41,7 @@ export type ShoppingRecommendation = ShoppingCandidate & {
 };
 export type ShoppingResult = {
   intent: ShoppingIntent;
-  question: "query" | "budgetHtg" | "need" | "location" | null;
+  question: "query" | "budgetHtg" | null;
   recommendations: ShoppingRecommendation[];
   /**
    * Ce que le serveur a COMPRIS de la localité saisie. `zone: null` = lieu non
@@ -54,8 +54,6 @@ export type ShoppingResult = {
 export function nextShoppingQuestion(intent: ShoppingIntent): ShoppingResult["question"] {
   if (!intent.query) return "query";
   if (intent.budgetHtg === null) return "budgetHtg";
-  if (!intent.need && !intent.occasion) return "need";
-  if (!intent.location) return "location";
   return null;
 }
 
@@ -78,7 +76,8 @@ const occasionTerms: Record<Occasion, string[]> = {
 export function termesAssistant(query: string) {
   const mots = variantesRecherche(query).flatMap((variante) =>
     variante.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((mot) => mot.length > 2));
-  return [...new Set([...mots, ...shoppingTerms(query)])].slice(0, 8);
+  const sigles = contientSujetIA(query) ? ["ia", "ai"] : [];
+  return [...new Set([...sigles, ...mots, ...shoppingTerms(query)])].slice(0, 8);
 }
 
 /**
@@ -106,12 +105,15 @@ export function rankShoppingCandidates(candidates: ShoppingCandidate[], intent: 
       || (intent.kind && product.kind !== intent.kind)) return [];
     const title = normalized(product.title);
     const text = normalized(`${product.title} ${product.description}`);
-    const matches = terms.filter(t => text.includes(t));
+    const correspond = (source: string, terme: string) =>
+      terme === "ia" || terme === "ai" ? source.split(/[^\p{L}\p{N}]+/u).includes(terme) : source.includes(terme);
+    if (terms.includes("ia") && !contientSujetIA(text)) return [];
+    const matches = terms.filter(t => correspond(text, t));
     if (!matches.length) return [];
     seen.add(product.id);
     const details = preferences.filter(t => text.includes(t));
     const occasionMatches = occasion.filter(t => text.includes(t));
-    const score = matches.length * 10 + terms.filter(t => title.includes(t)).length * 5
+    const score = matches.length * 10 + terms.filter(t => correspond(title, t)).length * 5
       + details.length * 2 + (occasionMatches.length ? 3 : 0);
     return [{ product, score, matchedTerms: [...new Set([...matches, ...details, ...occasionMatches])] }];
   }).sort((a, b) => RANG_PROXIMITE[niveau(a.product) ?? "inconnue"] - RANG_PROXIMITE[niveau(b.product) ?? "inconnue"]

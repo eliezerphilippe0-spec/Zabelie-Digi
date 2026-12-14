@@ -76,7 +76,9 @@ test("S4 — la page applique le seuil à CHAQUE rangée, par le helper, pas à 
   assert.match(page, /className=\{`mx-auto max-w-6xl px-5 \$\{primary \? "pt-6" : "pt-10 md:pt-12"\} \$\{classesRangee\(items\.length, primary\)\}`\}/);
   // Les vendeurs passent par le helper aussi, sur des ventes PAYÉES.
   assert.match(page, /vendeursAffichables\(\[\.\.\.sellerMap\.values\(\)\]\)/);
-  assert.match(page, /\.eq\("status", "paid"\)/);
+  assert.match(page, /\.in\("status", \["paid", "delivered"\]\)/);
+  assert.match(page, /\.eq\("zabelie_payment_is_live", true\)/);
+  assert.match(page, /\.eq\("payments\.status", "confirmed"\)/);
   // Plus d'état vide « invitation à vendre » sur une rangée : la rangée s'efface.
   assert.doesNotMatch(page, /empty=\{\{/);
   // Plus de « bientôt » ni de grille des rayons sur l'accueil.

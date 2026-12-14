@@ -37,6 +37,21 @@ test("le premier arrêt du clavier reste le lien d'évitement", async ({ page })
   expect(await page.evaluate(() => document.activeElement?.getAttribute("href"))).toBe("#main");
 });
 
+test("à 360 px, chaque lien d’annonce reste entier et accessible avec Tab", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/catalogue");
+  await page.keyboard.press("Tab");
+  const liens = page.locator(".annonce-groupe:not([aria-hidden]) a");
+  expect(await liens.count()).toBeGreaterThan(1);
+  for (const lien of await liens.all()) {
+    await page.keyboard.press("Tab");
+    await expect(lien).toBeFocused();
+    await expect(lien).toBeInViewport({ ratio: 0.99 });
+    expect(await lien.evaluate(l => l.getBoundingClientRect().right <= l.closest(".annonce-fenetre")!.getBoundingClientRect().right)).toBe(true);
+  }
+});
+
+
 test("la barre se replie avec l'en-tête au défilement", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 700 });
   await page.goto("/catalogue");

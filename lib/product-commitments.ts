@@ -21,9 +21,11 @@ export function parseCommitment(value: unknown, now = Date.now()): CommitmentInp
     confirmAvailability: p.confirmAvailability };
 }
 
+export const VALIDITE_DISPONIBILITE = 7 * 86400_000;
+
 export function availabilityNeedsReview(at: string | null, now = Date.now()): boolean {
   const timestamp = at ? Date.parse(at) : NaN;
-  return !Number.isFinite(timestamp) || timestamp > now || now - timestamp > 7 * 86400_000;
+  return !Number.isFinite(timestamp) || timestamp > now || now - timestamp > VALIDITE_DISPONIBILITE;
 }
 
 /** Dates are local to the Haitian market, including the hours after UTC midnight. */

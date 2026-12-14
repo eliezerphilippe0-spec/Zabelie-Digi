@@ -6,6 +6,8 @@ import { appelSession } from "@/lib/appel-session";
 import { poserIntentionPanier, reprendreIntentionPanier } from "@/lib/intention-panier";
 import { stockageSession } from "@/lib/rechargement-chunk";
 import { modifierPanierVisiteur } from "@/lib/panier-visiteur";
+import { panierActif } from "@/lib/panier-visiteur-memoire";
+import { mesurerParcours } from "@/lib/mesure-parcours";
 import { Icone } from "@/components/icone";
 
 /**
@@ -20,8 +22,8 @@ import { Icone } from "@/components/icone";
  * n'achète pas chez lui. Un bouton client qui écrirait en base ferait
  * confiance au navigateur pour dire qui il est.
  *
- * Sur la fiche anonyme, le clic ajoute une référence à la sélection de
- * l'onglet. Si le navigateur refuse l'écriture, on garde le chemin de secours
+ * Sur la fiche anonyme, le clic ajoute une référence à la sélection du
+ * visiteur. Si le navigateur refuse l'écriture, on garde le chemin de secours
  * via la connexion. Assistant et essayage conservent leur chemin serveur.
  */
 export function AddToCart({
@@ -47,7 +49,8 @@ export function AddToCart({
   async function ajouter(reprise = false) {
     setEtat("envoi");
     setMsg(null);
-    if (connecte === false && !reprise && modifierPanierVisiteur(stockageSession(), productId, "ajout")) {
+    if (connecte === false && !reprise && modifierPanierVisiteur(panierActif().stockage, productId, "ajout")) {
+      mesurerParcours("search_cart_added", location.pathname.split("/").pop() ?? "");
       setEtat("ajoute");
       return;
     }
@@ -68,6 +71,7 @@ export function AddToCart({
       // silence, et on revient ici après — avec le clic noté si la fiche
       // a activé la reprise.
       if (connecte !== undefined) poserIntentionPanier(stockageSession(), productId, Date.now());
+      mesurerParcours("search_login_requested", location.pathname.split("/").pop() ?? "");
       router.push(issue.vers);
       return;
     }
@@ -76,6 +80,7 @@ export function AddToCart({
       setEtat("repos");
       return;
     }
+    mesurerParcours("search_cart_added", location.pathname.split("/").pop() ?? "");
     setEtat("ajoute");
     router.refresh();
   }

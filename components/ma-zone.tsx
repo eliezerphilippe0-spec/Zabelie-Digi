@@ -35,13 +35,15 @@ export type MaZoneLabels = {
 
 const SELECT = "champ sm:w-auto";
 
-export function MaZone({ zones, courante, hrefCatalogue, labels }: {
+export function MaZone({ zones, courante, hrefCatalogue, labels, resume }: {
   zones: ZoneOption[];
   /** La zone déjà mémorisée, libellé déjà localisé. */
   courante: { id: string; label: string } | null;
   /** Lien vers le catalogue filtré sur cette zone ; absent s'il n'a pas de sens ici. */
   hrefCatalogue?: string;
   labels: MaZoneLabels;
+  /** Le catalogue a son propre filtre de zone, distinct de cette préférence. */
+  resume?: string;
 }) {
   const router = useRouter();
   const [zd, setZd] = useState("");
@@ -74,7 +76,7 @@ export function MaZone({ zones, courante, hrefCatalogue, labels }: {
     }
   }
 
-  return (
+  const controle = (
     <section aria-label={labels.titre} className="rounded-xl border border-line bg-surface/60 p-4">
       <h2 className="titre-bloc">{labels.titre}</h2>
       {courante ? (
@@ -127,4 +129,10 @@ export function MaZone({ zones, courante, hrefCatalogue, labels }: {
       {erreur ? <MessageErreur className="mt-2">{labels.erreur}</MessageErreur> : null}
     </section>
   );
+  return resume ? (
+    <details>
+      <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">{resume}</summary>
+      {controle}
+    </details>
+  ) : controle;
 }

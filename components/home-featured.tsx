@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { CardImage } from "@/components/card-image";
-import { coverUrlAt, COVER_WIDTHS } from "@/lib/product-image";
+import { coverUrlAt, COVER_WIDTHS, photosCarte } from "@/lib/product-image";
+import { EtatOffre } from "@/components/etat-offre";
+import type { Lang } from "@/lib/i18n";
 import { titreCarte } from "@/lib/home-sections";
 import type { ProductView } from "@/lib/products";
 import { Prix } from "@/components/prix";
 
 /** Une offre publiée, sans recommandation personnalisée ni preuve inventée. */
-export function HomeFeatured({ product, label, cta, missing, fallback, discovery = false }: {
+export function HomeFeatured({ lang, product, label, cta, missing, fallback, discovery = false }: {
+  lang: Lang;
   discovery?: boolean; product: ProductView; label: string; cta: string; missing: string; fallback: string;
 }) {
   const cover = coverUrlAt(product.coverUrl, COVER_WIDTHS.card);
@@ -14,7 +17,7 @@ export function HomeFeatured({ product, label, cta, missing, fallback, discovery
   return (
     <Link href={`${discovery ? "/decouvrir" : "/produit"}/${product.slug}`} prefetch={discovery ? false : undefined} className="home-featured">
       <div className="home-featured-media">
-        {cover ? <CardImage src={cover} alt={title} size={COVER_WIDTHS.card} /> : (
+        {cover ? <CardImage src={cover} priority srcSet={photosCarte(product.coverUrl)} alt={title} size={COVER_WIDTHS.card} /> : (
           <div className="home-photo-empty">
             <svg className="icone" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M12 16h24l3 25H9l3-25Z" /><path d="M18 17v-5a6 6 0 0 1 12 0v5" /></svg>
             <span>{missing}</span>
@@ -26,6 +29,7 @@ export function HomeFeatured({ product, label, cta, missing, fallback, discovery
         <span className="home-featured-title">{title}</span>
         <span className="home-featured-seller">{product.creator}</span>
         <div className="home-featured-bottom"><Prix montant={product.priceHTG} /><span aria-label={cta} className="home-arrow">↗</span></div>
+        <EtatOffre lang={lang} slug={product.slug} prix={product.priceHTG} />
       </div>
     </Link>
   );

@@ -1,7 +1,7 @@
-/** Un panier par onglet. Ni utilisateur, ni prix, ni coordonnées en stockage. */
+/** Un panier par onglet par défaut. Ni utilisateur, ni prix, ni coordonnées en stockage. */
 export const CLE_PANIER_VISITEUR = "zabelie:panier-visiteur:v1";
 export const MAX_OFFRES_VISITEUR = 24;
-type Stockage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+export type Stockage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const reference = /^[a-z0-9][a-z0-9-]{0,159}$/;
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 

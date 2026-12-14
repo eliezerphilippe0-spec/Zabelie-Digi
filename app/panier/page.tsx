@@ -12,7 +12,7 @@ import { t } from "@/lib/i18n";
 import { isProductKind, isDownloadable } from "@/lib/product-kind";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CartPayAll, type OptionPanier } from "@/components/cart-pay-all";
-import { kobaraProposable, monCashDirectProposable, stripeProposable } from "@/lib/payment-availability";
+import { kobaraProposable, monCashDirectProposable, paiementEnLigneProposable, stripeProposable } from "@/lib/payment-availability";
 import { usdCentsFromHtg, formatUsd } from "@/lib/payment-utils";
 import type { Lang } from "@/lib/i18n";
 import { Prix } from "@/components/prix";
@@ -20,7 +20,10 @@ import { EtatVide } from "@/components/etat-vide";
 import { Icone } from "@/components/icone";
 import { PanierVisiteur } from "@/components/panier-visiteur";
 import { libellesPanierVisiteur } from "@/lib/panier-visiteur-libelles";
-import { isSupabaseConfigured } from "@/lib/products";
+import { isSupabaseConfigured, runTolerantOfMissingStock } from "@/lib/products";
+import { estOffreEssai } from "@/lib/offre-essai";
+import { recapitulatifPanier } from "@/lib/panier-recapitulatif";
+import { PanierVendeurs } from "@/components/panier-vendeurs";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Mon panier — Zabelie", robots: { index: false, follow: false } };
@@ -41,12 +44,13 @@ export default async function PanierPage() {
   const supabase = isSupabaseConfigured() ? await createClient() : null;
   const user = supabase ? (await supabase.auth.getUser()).data.user : null;
   const texte = libellesPanierVisiteur(lang);
+  const ouvert = paiementEnLigneProposable();
 
   if (!user || !supabase) {
     return (
       <Coquille titre={t(lang, "cart.title")}>
-        <PanierVisiteur texte={texte}>
-          <p className="mt-4 text-sm text-mist">{t(lang, "cart.login.b")}</p>
+        <PanierVisiteur texte={texte} ouvert={ouvert}>
+          <p className="mt-4 text-sm text-mist">{texte.libre} {t(lang, "cart.login.b")}</p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Link href={`/connexion?next=${encodeURIComponent("/panier")}`} className="bouton bouton-primaire bouton-compact">
               {t(lang, "nav.login")}
@@ -58,19 +62,14 @@ export default async function PanierPage() {
     );
   }
 
-  const { data: lignes, error } = await supabase
-    .from("zabelie_cart_items")
-    .select(
-      "product_id, added_at, product:products(slug, title, price_htg, kind, creator:profiles!products_seller_id_fkey(display_name))"
-    )
-    .order("added_at", { ascending: false });
-
   type Ligne = {
     product_id: string;
     product: {
       slug: string;
       title: string;
       price_htg: number;
+      seller_id: string;
+      in_stock?: boolean;
       /* ⚠️ `kind` ÉTAIT DÉJÀ SÉLECTIONNÉ (la requête ci-dessus le demande) et
        * ce type l'omettait : la donnée arrivait et se perdait. Le groupement
        * ci-dessous ne coûte donc aucune requête de plus. */
@@ -78,8 +77,20 @@ export default async function PanierPage() {
       creator: { display_name: string | null } | null;
     } | null;
   };
-  const items = ((lignes ?? []) as unknown as Ligne[]).filter((l) => l.product);
-  const total = items.reduce((n, l) => n + (l.product?.price_htg ?? 0), 0);
+  const { data: lignes, error } = await runTolerantOfMissingStock<Ligne[]>(avecStock => supabase
+    .from("zabelie_cart_items")
+    .select(
+      `product_id, added_at, product:products(slug, title, price_htg, kind, seller_id, ${avecStock ? "in_stock," : ""} creator:profiles!products_seller_id_fkey(display_name))`
+    )
+    .order("added_at", { ascending: false })
+    .overrideTypes<Ligne[], { merge: false }>());
+  const panier = lignes ?? [];
+  const items = panier.filter(l => l.product && l.product.in_stock !== false && !estOffreEssai(l.product.slug));
+  const indisponibles = panier.filter(l => !items.includes(l));
+  const recap = recapitulatifPanier(items.map(l => ({
+    id: l.product_id, creatorId: l.product!.seller_id, creator: l.product!.creator?.display_name ?? "", priceHTG: l.product!.price_htg,
+  })));
+  const { total } = recap;
 
   /* ── GROUPEMENT PAR MODE DE REMISE ────────────────────────────────────────
    *
@@ -106,7 +117,8 @@ export default async function PanierPage() {
   );
   const aRemettre = items.filter((l) => !aTelecharger.includes(l));
   const commitments = await getProductCommitments(aRemettre.map(l => l.product_id));
-  const trustLabels = marketplaceCopy(lang);
+  const libelles = marketplaceCopy(lang);
+  const trustLabels = ouvert && total > 0 ? libelles : { ...libelles, checkPay: texte.voir };
   const groupes = [
     { cle: "cart.group.download" as const, lignes: aTelecharger, escrow: false },
     { cle: "cart.group.handover" as const, lignes: aRemettre, escrow: true },
@@ -116,7 +128,7 @@ export default async function PanierPage() {
   /* PAIEMENT GROUPÉ (0128) — derrière le drapeau EN BASE, lu à chaque rendu.
    * Fermé si la table est illisible (migration absente, incident) : le
    * panier retombe alors exactement sur le paiement article par article. */
-  const config = items.length > 1 ? await lirePanierConfig() : null;
+  const config = items.length > 1 && !indisponibles.length ? await lirePanierConfig() : null;
   const payerTout =
     config !== null &&
     items.length <= config.max_articles &&
@@ -139,8 +151,8 @@ export default async function PanierPage() {
         <p className="mt-4 text-sm text-danger-text">{t(lang, "error.generic")}</p>
       )}
       {!error && (
-        <PanierVisiteur key={user.id} compte={user.id} presents={items.map(l => l.product_id)} texte={texte}>
-          {items.length === 0 && (
+        <PanierVisiteur key={user.id} compte={user.id} presents={items.map(l => l.product_id)} texte={texte} ouvert={ouvert}>
+          {panier.length === 0 && (
             <EtatVide className="mt-6" titre={t(lang, "cart.empty")}>
               <Link
                 href="/catalogue"
@@ -152,8 +164,21 @@ export default async function PanierPage() {
           )}
         </PanierVisiteur>
       )}
+      {!error && indisponibles.length > 0 && (
+        <ul className="mt-4 divide-y divide-line">
+          {indisponibles.map(l => (
+            <li key={l.product_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <p className="text-sm wrap-anywhere">
+                {l.product?.title} {l.product && estOffreEssai(l.product.slug) ? texte.essai : texte.indisponible}
+              </p>
+              <RemoveFromCart productId={l.product_id} label={t(lang, "cart.remove")} />
+            </li>
+          ))}
+        </ul>
+      )}
       {!error && items.length > 0 && (
         <>
+          {!ouvert && total > 0 && <p className="mt-4 text-sm font-semibold">{texte.ferme}</p>}
           {groupes.map((g) => (
             <section key={g.cle} className="mt-6">
               {montrerEntetes && (
@@ -213,9 +238,12 @@ export default async function PanierPage() {
               </ul>
             </section>
           ))}
-          <div className="mt-4 flex items-center justify-between rounded-xl border border-line bg-surface/40 px-4 py-3">
-            <span className="text-sm font-semibold text-mist">{t(lang, "cart.total")}</span>
-            <Prix montant={total} className="text-xl" />
+          <div className="mt-4 space-y-2 rounded-xl border border-line bg-surface/40 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
+              <span className="text-sm font-semibold">{texte.sousTotal} · {recap.nombre} {recap.nombre === 1 ? texte.article : texte.articles}</span>
+              <Prix montant={total} className="text-xl" />
+            </div>
+            <PanierVendeurs recap={recap} texte={texte} />
           </div>
           {payerTout && optionsGroupe.length > 0 ? (
             <>
@@ -233,7 +261,7 @@ export default async function PanierPage() {
               <p className="mt-3 text-center text-xs text-mist">{t(lang, "cart.note.group")}</p>
             </>
           ) : (
-            <p className="mt-3 text-center text-xs text-mist">{t(lang, "cart.note")}</p>
+            ouvert && total > 0 && <p className="mt-3 text-center text-xs text-mist">{t(lang, "cart.note")}</p>
           )}
         </>
       )}

@@ -12,6 +12,38 @@ const offre = (id: string, title: string, prix = 1800): ShoppingCandidate => ({
   sellerId: "boutique", ratingAverage: null, ratingCount: 0, available: true,
 });
 
+test("la spécialité reste dans le besoin, avec ou sans commune", () => {
+  for (const [phrase, query, location] of [
+    ["Je cherche une formation en IA à moins de 100 HTG.", "formation en IA", ""],
+    ["Une formation en intelligence artificielle à Delmas à moins de 100 HTG.", "formation en intelligence artificielle", "Delmas"],
+    ["Mwen bezwen yon fòmasyon nan IA anba 100 goud", "fòmasyon nan IA", ""],
+    ["I need a course in AI under 100 HTG", "course in AI", ""],
+    ["Busco un curso en IA en Delmas por menos de 100 HTG.", "curso en IA", "Delmas"],
+    ["Une formation en informatique à moins de 100 HTG", "formation en informatique", ""],
+  ]) {
+    const { intent, alerte } = lirePhraseAchat(phrase, vide);
+    assert.equal(alerte, undefined, phrase);
+    assert.deepEqual(intent, { ...vide, query, location, budgetHtg: 99 }, phrase);
+    assert.equal(nextShoppingQuestion(intent), null);
+  }
+});
+
+test("un sigle d’intelligence artificielle ne correspond pas à une syllabe", () => {
+  const choix = rankShoppingCandidates([
+    offre("hors-sujet", "Chocolat artisanal de Jacmel, spécial"),
+    offre("formation", "Formation en IA"),
+  ], { ...vide, query: "IA", budgetHtg: 2000 });
+  assert.deepEqual(choix.map(p => p.id), ["formation"]);
+});
+
+test("une commune reconnue après la spécialité reste modifiable", () => {
+  const communes = ["Delmas", "Cap-Haïtien"];
+  const { intent } = lirePhraseAchat("Je cherche une formation en bureautique à Delmas, 100 HTG.", vide, communes);
+  assert.deepEqual(intent, { ...vide, query: "formation en bureautique", budgetHtg: 100, location: "Delmas" });
+  const suite = lirePhraseAchat("à Cap-Haïtien", intent, communes);
+  assert.deepEqual(suite.intent, { ...intent, location: "Cap-Haïtien" });
+});
+
 test("chaque exemple affiché remplit les quatre critères sur l’appareil", () => {
   for (const [lang, query] of [["fr", "gâteau"], ["ht", "gato"], ["en", "cake"], ["es", "pastel"]] as const) {
     const { intent, alerte } = lirePhraseAchat(SHOPPING_COPY[lang].example, vide);

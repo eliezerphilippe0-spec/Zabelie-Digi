@@ -1,9 +1,18 @@
 import { resolveMonCashMode } from "@/lib/moncash";
 import { isKobaraEnabled, resolveKobaraMode } from "@/lib/kobara";
 import { isStripeEnabled } from "@/lib/stripe-config";
+import { isZelleEnabled } from "@/lib/zelle";
 import type { I18nKey } from "@/lib/i18n";
 
 export type MonCashAvailability = "production" | "sandbox" | "unavailable";
+
+/** Indication publique pour une offre payante, avec les mêmes conditions que
+ * la fiche. Le serveur valide toujours le paiement au moment de la commande. */
+export function paiementEnLigneProposable(env: NodeJS.ProcessEnv = process.env): boolean {
+  const taux = Number(env.USD_HTG_RATE);
+  return monCashDirectProposable(env) || kobaraProposable(env)
+    || (Number.isFinite(taux) && taux > 0 && (stripeProposable(env) || isZelleEnabled(env)));
+}
 export const MONCASH_AVAILABILITY_LABELS: Record<MonCashAvailability, I18nKey> = {
   production: "availability.moncash.production",
   sandbox: "availability.moncash.sandbox",

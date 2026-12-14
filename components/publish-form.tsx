@@ -21,6 +21,7 @@ import { cleanPublishCategories, initialPublishDraft, publishDraftKey, publishRe
   PUBLISH_DRAFT_LIMITS, type PublishDraft, type PublishFields } from "@/lib/publish-draft";
 import { publishDraftCopy } from "@/lib/publish-draft-copy";
 import { MessageErreur } from "@/components/message-erreur";
+import { ConseilsOffre } from "@/components/conseils-offre";
 import { ImportFiche, type FicheRecue, type ImportFicheLabels } from "@/components/import-fiche";
 
 export type PublishFormLabels = {
@@ -404,6 +405,7 @@ export function PublishForm({
           /></label>
         </div>
       )}
+      <ConseilsOffre lang={lang} offre={form} />
       {/* Attestation : obligatoire, jamais pré-cochée. Le serveur refuse de
           toute façon sans elle — cette case explique, elle ne garde pas. */}
       <label className="flex items-start gap-3 rounded-xl border border-line bg-surface/40 p-4 text-xs text-mist">

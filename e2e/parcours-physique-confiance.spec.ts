@@ -44,6 +44,31 @@ test("un acheteur connecté peut ouvrir la messagerie avant tout achat", async (
   await expect(page.locator("#contacter-vendeur textarea")).toBeVisible();
 });
 
+for (const [ancre, controle] of [
+  ["favoris", "button"],
+  ["alerte-prix", "button"],
+  ["contacter-vendeur", "textarea"],
+] as const) {
+  test(`la connexion ramène à l’action demandée sans l’exécuter · ${ancre}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(PRODUCT_PATH, { waitUntil: "networkidle" });
+    const bloc = page.locator(`#${ancre}`);
+    await bloc.getByRole(ancre === "contacter-vendeur" ? "link" : "button").click();
+    await expect(page).toHaveURL(/\/connexion\?next=/);
+    const retour = new URL(page.url()).searchParams.get("next");
+    expect(retour).toBe(PRODUCT_PATH + "#" + ancre);
+
+    // Reprise avec une session simulée. Aucun envoi ni activation implicite.
+    await connecte(page);
+    await page.goto(retour!);
+    const action = bloc.locator(controle).first();
+    await expect(action).toBeEnabled();
+    await expect(action).toBeInViewport();
+    if (controle === "textarea") await expect(action).toHaveValue("");
+    else await expect(action).toHaveAttribute("aria-pressed", "false");
+  });
+}
+
 for (const failure of ["http", "network"] as const) {
   test(`la reprise d'une photo après erreur ${failure} ne recrée pas le brouillon`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

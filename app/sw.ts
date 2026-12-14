@@ -135,5 +135,9 @@ self.addEventListener("push", (event) => {
 });
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  if (event.notification.data?.type === "recherche-catalogue") {
+    event.waitUntil(self.clients.openWindow("/catalogue"));
+    return;
+  }
   event.waitUntil(ouvrirMesVentes(self.clients, self.location.origin));
 });

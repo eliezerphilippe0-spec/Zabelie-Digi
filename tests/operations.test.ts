@@ -18,6 +18,10 @@ async function renderPage(rows: Operation[], options: { admin?: boolean; queueEr
   const calls: { name: string; args: unknown }[] = [];
   const amounts: number[] = [];
   const page = loadRoute("app/admin/operations/page.tsx", {
+    "@/lib/indicateurs-marche-serveur": { mesuresAchats: async () => {
+      assert.notEqual(options.admin, false);
+      return { annules: 0, litiges: 0, suivis: 2, recus: 1, eligibles: 0, revenus: 0 };
+    } },
     "react/jsx-runtime": jsxRuntime,
     "next/link": { default: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => React.createElement("a", { href, className }, children) },
     "@/components/admin/admin-shell": { AdminShell: ({ children, title }: { children: React.ReactNode; title: string }) => React.createElement("main", null, React.createElement("h1", null, title), children) },

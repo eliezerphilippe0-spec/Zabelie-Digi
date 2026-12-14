@@ -52,6 +52,14 @@ test("pour un proche, choisir la commune sans changer la zone de l’acheteur", 
   await expect(page).toHaveURL(url => url.pathname === "/catalogue" && url.searchParams.get("univers") === "objets"
     && url.searchParams.get("zd") === zones[0].id && url.searchParams.get("zk") === zones[1].id);
   expect((await page.context().cookies()).find(c => c.name === "zabelie_zone")?.value).toBe(zones[0].id);
+  await expect(page.getByText(/Vérifiez le lieu, la date/)).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Pour un proche" })).toHaveAttribute("aria-pressed", "true");
+  await expect(choix).toHaveValue(new RegExp(zones[1].id));
+  await page.getByRole("button", { name: "Pour moi" }).click();
+  await expect(choix).toHaveValue("");
+  await page.getByRole("button", { name: "Pour un proche" }).click();
+  await expect(choix).toHaveValue(new RegExp(zones[1].id));
 });
 
 test("reprendre une consultation depuis l’accueil puis l’effacer", async ({ page }) => {

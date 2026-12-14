@@ -246,7 +246,7 @@ test("service worker : une notification par signal, sans tag ; le clic ramène �
 test("câblage : le service worker écoute push et clic ; notifyOrderPaid planifie le signal AVANT tout await ; la fermeture désabonne", () => {
   const sw = readFileSync("app/sw.ts", "utf8");
   assert.match(sw, /addEventListener\("push", \(event\) => \{\s*event\.waitUntil\(afficherNotificationVente\(self\.registration, self\.navigator\.language\)\)/);
-  assert.match(sw, /addEventListener\("notificationclick", \(event\) => \{\s*event\.notification\.close\(\);\s*event\.waitUntil\(ouvrirMesVentes\(self\.clients, self\.location\.origin\)\)/);
+  assert.match(sw, /addEventListener\("notificationclick", \(event\) => \{\s*event\.notification\.close\(\);\s*if \(event\.notification\.data\?\.type === "recherche-catalogue"\) \{\s*event\.waitUntil\(self\.clients\.openWindow\("\/catalogue"\)\);\s*return;\s*\}\s*event\.waitUntil\(ouvrirMesVentes\(self\.clients, self\.location\.origin\)\)/);
   const notify = readFileSync("lib/zabelie-notify.ts", "utf8");
   assert.match(notify, /export async function notifyOrderPaid\([^)]*\): Promise<void> \{\s*(?:\/\/[^\n]*\n\s*)*signalerVenteApresReponse\(admin, orderId\);\s*await notifierUneCommande/);
   const compte = readFileSync("app/api/account/route.ts", "utf8");

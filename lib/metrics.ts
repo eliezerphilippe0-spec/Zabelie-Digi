@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 
 /**
- * Mesure de la landing — cinq événements, zéro PII, zéro stockage nouveau.
+ * Mesure du parcours sans contenu libre ni identifiant.
  *
  * DESTINATION : le journal de la route (une ligne JSON préfixée
  * `[metrics:landing]`), c'est-à-dire les logs Vercel — le même endroit que la
@@ -18,6 +18,9 @@ import { headers } from "next/headers";
  * slug public du rayon.
  */
 export type LandingEvent =
+  | "search_offer_opened"
+  | "search_cart_added"
+  | "search_login_requested"
   | "search_submitted"
   | "category_clicked"
   | "whatsapp_clicked"
@@ -25,6 +28,9 @@ export type LandingEvent =
   | "demand_sensor_submitted";
 
 export const LANDING_EVENTS: ReadonlySet<string> = new Set([
+  "search_offer_opened",
+  "search_cart_added",
+  "search_login_requested",
   "search_submitted",
   "category_clicked",
   "whatsapp_clicked",

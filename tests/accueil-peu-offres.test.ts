@@ -65,10 +65,11 @@ test("la page lie le titre au contenu de la rangée, et l'état de démarrage au
   const ligne = page.slice(page.indexOf("<HomeRow primary"), page.indexOf("/>", page.indexOf("<HomeRow primary")));
   assert.match(ligne, /title=\{t\(lang, titreSelection\(principaux\)\)\}/);
   assert.match(ligne, /subtitle=\{t\(lang, demarre \? "home\.selection\.opening" : "home\.selection\.sub"\)\}/);
-  assert.match(ligne, /sell=\{demarre \? t\(lang, "home\.cta\.sell"\) : undefined\}/);
+  assert.match(ligne, /guide=\{demarre \? t\(lang, "home\.how\.buy"\) : undefined\}/);
   assert.match(ligne, /items=\{principaux\}/);
-  // Le lien vendeur de la rangée mène à /vendre, et seulement si `sell` est fourni.
-  assert.match(page, /\{sell && <Link href="\/vendre" [^>]*>\{sell\}<\/Link>\}/);
+  // Le guide d'achat est prioritaire. La vente garde sa section dédiée.
+  assert.match(page, /<Link href="\/aide#comment" [^>]*>\{guide\}<\/Link>/);
+  assert.doesNotMatch(ligne, /home\.cta\.sell/);
   // Aucun seuil écrit en dur dans la page.
   assert.doesNotMatch(page, /products\.length\s*<\s*\d/);
 });

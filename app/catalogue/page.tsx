@@ -2,7 +2,11 @@ import { serviceStarterCopy } from "@/lib/service-starters";
 import { readSellerPricing } from "@/lib/seller-pricing-server";
 import { createClient as pricingClient } from "@/lib/supabase/server";
 import { parseCatalogueSearch, catalogueHref, catalogueCanonical, catalogueIsWorkingView, type CatalogueSearch } from "@/lib/catalogue-query";
-import { CATALOGUE_UNIVERSES, universeHref } from "@/lib/catalogue-universes";
+import { CATALOGUE_UNIVERSES, ordreVitrine, universeHref } from "@/lib/catalogue-universes";
+import { AlerteRecherche } from "@/components/alerte-recherche";
+import { RepereCatalogue } from "@/components/retour-catalogue";
+import { DestinationProche } from "@/components/destination-proche";
+import { libellesAlerteRecherche } from "@/lib/alerte-recherche-libelles";
 import Link from "next/link";
 import { SiteNav } from "@/components/site-nav";
 import { apercus } from "@/lib/decouvertes";
@@ -81,11 +85,11 @@ export default async function CataloguePage({
   const { q, cat, sous, page, zd, zk, zq, univers: universe, minPrice, maxPrice, sort, priceRangeInvalid } = parseCatalogueSearch(await searchParams);
   const selection = universe ? CATALOGUE_UNIVERSES[universe] : undefined;
   const activeCat = cat ?? "Tout";
-  const discovery = isSupabaseConfigured() && Boolean(await readSellerPricing(await pricingClient()));
-  const [lang, categories, zones] = await Promise.all([
+  const [lang, categories, zones, discovery] = await Promise.all([
     getLang(),
     getCatalogueCategories(selection?.kind),
     isSupabaseConfigured() ? getZonesActives() : Promise.resolve([] as Zone[]),
+    isSupabaseConfigured() ? pricingClient().then(client => readSellerPricing(client)).then(Boolean) : false,
   ]);
 
   // PR-Z3 (docs/33 §4) : la zone active est la plus PROFONDE choisie —
@@ -169,7 +173,10 @@ export default async function CataloguePage({
   // qui reçoit la navigation voit l'événement sans un octet de JS client. Le
   // garde préchargement évite de compter chaque survol de lien comme un clic.
   if (!(await isPrefetch())) {
-    if (q) logLanding("search_submitted");
+    if (q) logLanding("search_submitted", {
+      issue: total > 0 ? "exact" : approchants.length ? "suggestion" : "empty",
+      zone: zoneId ? "filtered" : "all", langue: lang,
+    });
     if (activeCat !== "Tout") logLanding("category_clicked", { cat: activeCat });
     if (manque) logLanding("demand_sensor_submitted");
   }
@@ -229,6 +236,15 @@ export default async function CataloguePage({
   const catHref = (c: string) => hrefFor({ cat: c, sous: null, page: 1 });
   const sousHref = (slug: string | null) => hrefFor({ sous: slug, page: 1 });
   const libelles = libellesComparaison(lang);
+  const copie = libellesAlerteRecherche(lang);
+  const lienCourant = hrefFor({ page });
+  const zonesLibellees = zones.map(z => ({ id: z.id, parent_id: z.parent_id, level: z.level, label: libelleZone(z, lang) }));
+  const alerte = (
+    <AlerteRecherche key={lienCourant} href={lienCourant} texte={copie} vide={total === 0}
+      plusRecente={sort === "recent" ? products[0]?.id ?? "" : undefined}
+      zones={zonesLibellees}
+      univers={{ objets: t(lang, "universe.physical"), numerique: t(lang, "universe.digital"), services: t(lang, "universe.services") }} />
+  );
   const actifs = [
     q && { label: "« " + q + " »", href: hrefFor({ q: null }) },
     activeCat !== "Tout" && { label: activeCat, href: catHref("Tout") },
@@ -261,6 +277,7 @@ export default async function CataloguePage({
       <SiteNav activeHref={universe ? universeHref(universe) : "/catalogue"} searchContext={{ query: q, filters: searchContext }} offres={apercus(products, discovery)} />
 
       <main id="main">
+      <RepereCatalogue href={lienCourant} />
       <section className="mx-auto max-w-6xl px-5 max-sm:py-3!">
         <nav aria-label={t(lang, "nav.breadcrumb")} className="mb-5 hidden flex-wrap items-center gap-2 text-sm text-mist sm:flex">
           <Link href="/" className="-mx-1.5 inline-flex min-h-11 items-center -my-3 px-1.5 underline underline-offset-4">{t(lang, "nav.home")}</Link>
@@ -270,7 +287,9 @@ export default async function CataloguePage({
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <h1>{selection ? t(lang, selection.title) : t(lang, "catalog.title")}</h1>
           <p className="text-sm whitespace-nowrap text-mist tabular-nums">
-            {totalExact ? total : `≥ ${total}`} {tn(lang, total, "catalog.results.one", "catalog.results")}
+            {total === 0 && approchants.length > 0
+              ? <>{copie.suggestions} ({approchants.length})</>
+              : <>{totalExact ? total : `≥ ${total}`} {tn(lang, total, "catalog.results.one", "catalog.results")}</>}
             {q && <span className="sr-only"> {t(lang, "catalog.for")} « {q} »</span>}.
           </p>
         </div>
@@ -289,15 +308,15 @@ export default async function CataloguePage({
             carte commençait à 743 px, soit exactement sous la barre du bas. Aucun
             produit dans le premier écran d'un catalogue. Sous `sm`, chaque rangée
             défile à l'horizontale (même écriture que les onglets de `/vendre`) ;
-            au-delà, elle s'enroule comme avant. Rien n'est retiré ni réordonné. */}
+            au-delà, elle s'enroule comme avant. Les types visibles passent en tête. */}
         <div className="catalogue-commandes">
           <nav aria-label={t(lang, "universe.nav")} className="catalogue-univers flex gap-4 overflow-x-auto sm:flex-wrap sm:gap-7">
             <Link href={catalogueHref(filters, { univers: null })} aria-current={!universe ? "page" : undefined}
               className="inline-flex min-h-11 shrink-0 items-center rounded-full text-sm">
               {t(lang, "nav.catalog")}
             </Link>
-            {(Object.keys(CATALOGUE_UNIVERSES) as (keyof typeof CATALOGUE_UNIVERSES)[]).map((key) => (
-              <Link key={key} href={catalogueHref(filters, { univers: key })} aria-current={universe === key ? "page" : undefined}
+            {ordreVitrine([...products, ...approchants]).map(({ key }) => (
+              <Link key={key} href={catalogueHref(filters, { univers: key, cat: key === universe ? activeCat : null, sous: key === universe ? sous : null })} aria-current={universe === key ? "page" : undefined}
                 className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full text-sm">
                 <span className="sm:hidden">{t(lang, key === "objets" ? "universe.physical.short" : key === "numerique" ? "universe.digital.short" : "universe.services")}</span>
                 <span className="hidden sm:inline">{t(lang, CATALOGUE_UNIVERSES[key].title)}</span>
@@ -305,7 +324,7 @@ export default async function CataloguePage({
             ))}
           </nav>
 
-        <details className="catalogue-filter-panel" open={priceRangeInvalid || Boolean(zoneId)}>
+        <details key={lienCourant} className="catalogue-filter-panel" open={priceRangeInvalid}>
           <summary>
             <Icone><path d="M3 7h3m5 0h10M3 17h10m5 0h3" /><circle cx="8.5" cy="7" r="2.5" /><circle cx="15.5" cy="17" r="2.5" /></Icone>
             {t(lang, "catalog.filters")}
@@ -404,10 +423,6 @@ export default async function CataloguePage({
             </button>
           </form>
         )}
-        {/* docs/77 §8 : le filtre inclut les vendeurs qui DÉCLARENT livrer dans la zone ; le dire, sans promettre. */}
-        {zoneActive && universe !== "numerique" ? (
-          <p className="mt-2 max-w-2xl text-xs leading-relaxed text-mist">{t(lang, "zone.filter.note")}</p>
-        ) : null}
         {lienZone && zoneActive ? (
           <a
             href={lienPartageWhatsApp(t(lang, "zshare.text", { zone: texteLieu(zones, zoneActive, lang), url: lienZone }))}
@@ -418,19 +433,18 @@ export default async function CataloguePage({
             {t(lang, "zshare.cta")}
           </a>
         ) : null}
-        {/* docs/77 §11 : l'acheteur mémorise sa zone (cookie zabelie_zone) ; le catalogue lui propose celle-ci. */}
         {universe !== "numerique" && depatmans.length > 0 ? (
           <div className="mt-4">
-            <MaZone labels={maZoneLabels(lang)}
-              zones={zones.map((z) => ({ id: z.id, parent_id: z.parent_id, level: z.level, label: libelleZone(z, lang) }))}
+            <MaZone labels={maZoneLabels(lang)} resume={copie.personnelle}
+              zones={zonesLibellees}
               courante={maZone ? { id: maZone.id, label: libelleZone(maZone, lang) } : null}
               hrefCatalogue={maZone && maZone.id !== zoneId ? `/catalogue?${paramsCatalogue(zones, maZone)}` : undefined} />
           </div>
         ) : null}
-
         </details>
         </div>
 
+        {zoneActive && <DestinationProche lang={lang} zd={zd} zk={zkValide} />}
         {actifs.some(Boolean) && (
           <ul className="catalogue-actifs -mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
             {actifs.map((filtre) => filtre && (
@@ -444,6 +458,10 @@ export default async function CataloguePage({
             ))}
           </ul>
         )}
+
+        {zoneActive && universe !== "numerique" ? (
+          <p className="mt-2 max-w-2xl text-xs leading-relaxed text-mist">{t(lang, "zone.filter.note")}</p>
+        ) : null}
 
         {/* Filtres catégories — masqués tant qu'il n'y a rien à filtrer :
             une seule puce « Tout » n'est pas un filtre, c'est du décor. */}
@@ -529,6 +547,7 @@ export default async function CataloguePage({
             {t(lang, "catalog.reviews.proof")}
           </p>
         )}
+        {(page > 1 || products.length > 0 || approchants.length > 0) && alerte}
       </section>
 
       <section className="mx-auto max-w-6xl px-5 pb-16">
@@ -553,12 +572,8 @@ export default async function CataloguePage({
               </Link>
             </EtatVide>
           ) : manque ? (
-            /* L'écran qui EST le produit du lot S. Trois éléments, dans cet
-               ordre : ce qui a été cherché, où regarder à côté, et le seul
-               geste qui change quelque chose — dire qu'on connaît un vendeur.
-               L'acheteur déçu devient le canal de recrutement. */
             <EtatVide titre={<>{t(lang, "catalog.miss.title")} « {q} »</>} texte={t(lang, "catalog.miss.body")}>
-
+              {alerte}
               {facettes.length > 0 && (
                 <div className="mt-6">
                   <p className="text-xs uppercase tracking-wide text-mist">
@@ -569,7 +584,7 @@ export default async function CataloguePage({
                       <Link
                         key={f.slug}
                         href={hrefFor({ sous: f.slug, q: null, page: 1 })}
-                        className="rounded-full border border-line px-3 py-1 text-xs text-mist hover:text-cloud"
+                        className="inline-flex min-h-11 items-center rounded-full border border-line px-3 py-1 text-xs text-mist hover:text-cloud"
                       >
                         {f.label} {f.count}
                       </Link>
@@ -578,7 +593,7 @@ export default async function CataloguePage({
                 </div>
               )}
 
-              <Link href={hrefFor({ q: null, page: 1 })} className="bouton bouton-texte bouton-compact mt-5">
+              <Link href={hrefFor({ q: null, page: 1 })} className="bouton bouton-primaire bouton-compact mt-2">
                 {t(lang, "catalog.resetSearch")}
               </Link>
               <p className="mt-6 text-sm text-cloud">{t(lang, "catalog.miss.know")}</p>
@@ -588,13 +603,14 @@ export default async function CataloguePage({
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="bouton bouton-primaire mt-3"
+                className="bouton bouton-texte bouton-compact mt-3"
               >
                 {t(lang, "catalog.miss.share")}
               </a>
             </EtatVide>
           ) : zoneSeule && zoneActive ? (
             <EtatVide titre={t(lang, "zsv.title").replace("{zone}", libelleZone(zoneActive, lang))} texte={t(lang, "zsv.body")}>
+              {alerte}
               {pointsZone.length > 0 && (
                 <div className="mx-auto mt-4 max-w-md">
                   <PointsRetrait points={pointsZone} labels={{ title: t(lang, "pr.title"), note: t(lang, "pr.note"), call: t(lang, "pr.call") }} />
@@ -613,45 +629,33 @@ export default async function CataloguePage({
             </EtatVide>
           ) : minPrice !== undefined || maxPrice !== undefined || !!zoneId ? (
             <EtatVide titre={t(lang, "catalog.none")}>
+              {alerte}
+              {zoneId && <Link className="bouton bouton-secondaire mt-2" href={catalogueHref(filters, { zd: null, zk: null, zq: null })}>{copie.elargir}</Link>}
               <Link href={q ? hrefFor({ q: null, page: 1 }) : universe ? universeHref(universe) : "/catalogue"} className="bouton bouton-texte bouton-compact mt-4">{t(lang, q ? "catalog.resetSearch" : "catalog.reset")}</Link>
             </EtatVide>
           ) : filtre && !q ? (
-            /* Rayon filtré, AUCUNE recherche : c'est l'atterrissage des cartes
-               de la grille d'accueil et des liens du menu. « Aucun résultat +
-               réinitialiser » n'aurait aucun sens — il n'y a rien à
-               reformuler. On dit la vérité utile : le rayon est ouvert, les
-               premiers vendeurs s'installent, la place est libre. Aucun état
-               vide muet (landing v2). */
             <EtatVide
-              titre={<>{t(lang, "catalog.cat0.t")} — {sous ? facettes.find((f) => f.slug === sous)?.label ?? activeCat : selection ? t(lang, selection.title) : zoneActive ? libelleZone(zoneActive, lang) : activeCat}</>}
-              texte={t(lang, "catalog.cat0.b")}
+              titre={t(lang, "catalog.cat0.t")}
             >
-              <Link
-                href="/vendre"
-                className="bouton bouton-primaire mt-5"
-              >
-                {t(lang, "catalog.empty.cta")}
-              </Link>
-              <Link href="/catalogue" className="bouton bouton-texte bouton-compact mt-4">
-                {t(lang, "catalog.reset")}
+              {alerte}
+              <Link href="/catalogue" className="bouton bouton-primaire mt-3">
+                {t(lang, "catalog.cat0.b")}
               </Link>
             </EtatVide>
           ) : filtre ? (
             <EtatVide titre={t(lang, "catalog.none")}>
+              {alerte}
               <Link href="/catalogue" className="bouton bouton-texte bouton-compact mt-4">
                 {t(lang, "catalog.reset")}
               </Link>
             </EtatVide>
           ) : (
-            /* Catalogue vide — V-13 : l'état vide devait être utilisable avant
-               qu'on touche à la barre de catégories. Un « aucun résultat »
-               suivi d'un lien « réinitialiser » n'a aucun sens ici : il n'y a
-               rien à réinitialiser, et la seule action utile est de publier. */
             <EtatVide titreBalise="h2" titre={t(lang, "catalog.empty.title")} texte={t(lang, "catalog.empty.body")}>
-              <Link href="/aide#comment" className="bouton bouton-texte bouton-compact mt-4">{t(lang, "home.how.buy")}<span aria-hidden="true">→</span></Link>
+              {alerte}
+              <Link href="/aide#comment" className="bouton bouton-primaire bouton-compact mt-4">{t(lang, "home.how.buy")}<span aria-hidden="true">→</span></Link>
               <Link
                 href="/vendre"
-                className="bouton bouton-primaire mt-5"
+                className="bouton bouton-texte mt-5"
               >
                 {t(lang, "catalog.empty.cta")}
               </Link>
@@ -672,7 +676,7 @@ export default async function CataloguePage({
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 catalogue-grille">
               {products.map((p) => (
                 <div key={p.slug} className="flex min-w-0 flex-col only:col-span-full [&>a]:flex-1">
-                  <ProductCard discovery={discovery} product={p} labels={cardLabels} single={products.length === 1} />
+                  <ProductCard discovery={discovery} product={p} labels={cardLabels} single={products.length === 1} priority={p === products[0]} />
                   {comparer && <ChoixComparaison id={p.id} />}
                 </div>
               ))}
@@ -720,7 +724,7 @@ export default async function CataloguePage({
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 catalogue-grille">
                   {approchants.map((p) => (
                     <div key={p.slug} className="flex min-w-0 flex-col only:col-span-full [&>a]:flex-1">
-                      <ProductCard discovery={discovery} product={p} labels={cardLabels} single={approchants.length === 1} />
+                      <ProductCard discovery={discovery} product={p} labels={cardLabels} single={approchants.length === 1} priority={products.length === 0 && p === approchants[0]} />
                       {comparer && <ChoixComparaison id={p.id} />}
                     </div>
                   ))}

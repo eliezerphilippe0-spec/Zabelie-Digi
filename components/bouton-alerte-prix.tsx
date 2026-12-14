@@ -16,7 +16,7 @@ export function BoutonAlertePrix({ espace, id, texte }: { espace: EspaceAlertes 
   const router = useRouter();
   if (!espace) return (
     <button className="bouton bouton-texte bouton-compact" type="button"
-      onClick={() => router.push("/connexion?next=" + encodeURIComponent(location.pathname + location.search))}>
+      onClick={() => router.push("/connexion?next=" + encodeURIComponent(location.pathname + location.search + "#alerte-prix"))}>
       {texte.entrer}
     </button>
   );

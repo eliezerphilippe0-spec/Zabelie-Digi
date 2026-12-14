@@ -3,7 +3,7 @@ import { t, type Lang } from "@/lib/i18n";
 const fr = {
   titre: "Mes alertes",
   principe: "Zabelie vérifie les offres quand vous ouvrez cette page. Vos choix restent dans ce navigateur et peuvent s’effacer à la déconnexion.",
-  portee: "Alerte dans Zabelie sur ce navigateur, au prix catalogue en HTG, hors ventes flash et coupons.",
+  portee: "Ouvrez Mes alertes sur ce navigateur pour vérifier les baisses du prix catalogue en HTG, hors ventes flash et coupons.",
   suivre: "Suivre le prix",
   arreter: "Arrêter le suivi du prix",
   entrer: "Se connecter pour suivre le prix",
@@ -29,7 +29,7 @@ const textes: Record<Lang, typeof fr> = {
   ht: {
     titre: "Alèt mwen yo",
     principe: "Zabelie verifye òf yo lè w ouvri paj sa a. Chwa w yo rete nan navigatè sa a. Yo ka efase lè w dekonekte.",
-    portee: "Alèt la parèt nan Zabelie sou navigatè sa a. Nou sèvi ak pri katalòg la an goud, san vant flash ni koupon.",
+    portee: "Louvri alèt ou yo nan navigatè sa a pou wè si pri katalòg la bese an goud, san vant flash ni koupon.",
     suivre: "Swiv pri a",
     arreter: "Sispann swiv pri a",
     entrer: "Konekte pou swiv pri a",
@@ -53,7 +53,7 @@ const textes: Record<Lang, typeof fr> = {
   en: {
     titre: "My alerts",
     principe: "Zabelie checks offers when you open this page. Your choices stay in this browser and may be cleared when you sign out.",
-    portee: "Alerts appear in Zabelie on this browser. They track the catalog price in HTG, excluding flash sales and coupons.",
+    portee: "Open My alerts in this browser to check for a lower catalog price in HTG, excluding flash sales and coupons.",
     suivre: "Track price",
     arreter: "Stop tracking price",
     entrer: "Sign in to track price",
@@ -77,7 +77,7 @@ const textes: Record<Lang, typeof fr> = {
   es: {
     titre: "Mis alertas",
     principe: "Zabelie revisa las ofertas cuando abres esta página. Tus preferencias se guardan en este navegador y pueden borrarse al cerrar sesión.",
-    portee: "Las alertas aparecen en Zabelie en este navegador. Siguen el precio de catálogo en HTG, sin ventas flash ni cupones.",
+    portee: "Abre Mis alertas en este navegador para ver las bajadas del precio de catálogo en HTG, sin ventas flash ni cupones.",
     suivre: "Seguir el precio",
     arreter: "Dejar de seguir el precio",
     entrer: "Iniciar sesión para seguir el precio",
