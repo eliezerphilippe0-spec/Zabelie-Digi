@@ -9,6 +9,8 @@ import { AvisRecents, ReputationBoutique } from "@/components/reputation-boutiqu
 import { reputationLibelles } from "@/lib/reputation-libelles";
 import type { ReviewView } from "@/lib/reviews";
 import type { ProductCommitment } from "@/lib/product-commitments";
+import { SLUG_ESSAI } from "@/lib/offre-essai";
+import { marketplaceCopy } from "@/lib/marketplace-copy";
 
 const date = "2026-11-28T11:00:00Z";
 const maintenant = Date.parse("2026-11-29T11:00:00Z");
@@ -76,6 +78,28 @@ test("limites de la preuve : sous le seuil de remise, erreurs de lecture et disp
   assert.equal(signaux.bilan.total, 0);
   const html = renderToStaticMarkup(createElement(ReputationBoutique, { signaux, lang: "fr" }));
   assert.doesNotMatch(html, /Délai constaté|<progress|Atelier|0\/0|aucun avis/i);
+});
+
+test("les essais et les créneaux passés sont exclus des engagements publics, le délai nul reste le jour même", async () => {
+  const signaux = await signauxBoutique("boutique", [
+    { ...offre("essai"), slug: SLUG_ESSAI }, offre("retard"), offre("jour"),
+  ], {
+    ...sources,
+    engagements: async ids => {
+      assert.deepEqual(ids, ["retard", "jour"]);
+      return new Map<string, ProductCommitment>([
+        ["retard", { ...declaration("retard", date), next_available: "2026-11-28" }],
+        ["jour", { ...declaration("jour", date), delivery_days: 0, fees: "included" }],
+      ]);
+    },
+  }, maintenant);
+  assert.deepEqual(signaux.disponibilites, [{ slug: "test-jour", title: "Atelier jour", le: date, jours: 0, inclus: true }]);
+  for (const lang of LANGS) {
+    const html = renderToStaticMarkup(createElement(ReputationBoutique, { signaux, lang }));
+    assert.ok(html.includes(t(lang, "product.delivery.sameday")));
+    assert.ok(html.includes(marketplaceCopy(lang).included));
+    assert.doesNotMatch(html, /LIEU|QUARTIER/);
+  }
 });
 
 test("les fichiers n'héritent pas de remise physique, les prestations n'héritent pas d'un délai de colis", async () => {

@@ -35,6 +35,8 @@ const ASSET = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa021";
 
 test("digital public preview exposes free text but never the paid lesson or private path", async ({ page }) => {
   await page.goto("/produit/formation-studio-test", { waitUntil: "networkidle" });
+  await page.getByRole("link", { name: "Aperçu gratuit", exact: true }).click();
+  await expect(page.locator("#digital-preview")).toBeInViewport();
   await expect(page.getByText("Un extrait avant votre achat", { exact: true })).toBeVisible();
   await page.getByText("2. Découverte", { exact: false }).click();
   await expect(page.getByText("FREE_SAMPLE: extrait consultable", { exact: true })).toBeVisible();

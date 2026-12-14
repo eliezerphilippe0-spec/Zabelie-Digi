@@ -53,10 +53,10 @@ export async function POST(req: Request) {
      * aucun appel de plus, aucune donnée de plus envoyée à un tiers, et le
      * module qui parle au modèle n'atteint toujours pas la base. Non reconnue →
      * `zone: null`, que l'écran DIT, au lieu de classer sur une supposition. */
-    const zone = question ? null : zoneDepuisTexte(await getZonesActives(), intent.location);
+    const zone = question || !intent.location ? null : zoneDepuisTexte(await getZonesActives(), intent.location);
     const recommendations = question ? [] : await getShoppingRecommendations(intent, input.sellerId, zone?.id ?? null);
     return reply({ intent, question, recommendations,
-      ...(question ? {} : { localite: { zone: zone ? libelleZone(zone, await getLang()) : null } }) });
+      ...(question || !intent.location ? {} : { localite: { zone: zone ? libelleZone(zone, await getLang()) : null } }) });
   } catch {
     // Neither user messages, locations, provider responses nor secrets go to logs.
     console.warn("[shopping-ai] request_unavailable");

@@ -579,7 +579,11 @@ export default async function VendrePage({
                     <p className="mt-3 text-xs text-mist">{t(lang, "seller.ready.note")}</p>
                     {isDownloadable(p.kind) && <p className="mt-2 text-xs text-mist">{t(lang, "seller.digital.guide")}</p>}
                   </div>
-                  {(p.kind === COMMITMENT_SERVICE || p.kind === COMMITMENT_PHYSICAL) && (commitments === null ? <p role="status" className="mt-4 text-sm text-mist">{trustLabels.missing}</p> : <ProductCommitmentEditor productId={p.id} initial={commitments.get(p.id)} labels={trustLabels} service={p.kind === COMMITMENT_SERVICE}/>)}
+                  {!estArchivee(p.status) && (p.kind === COMMITMENT_SERVICE || p.kind === COMMITMENT_PHYSICAL) && (
+                    commitments === null ? <p role="status" className="mt-4 text-sm text-mist">{t(lang, "error.generic")}</p> :
+                      <ProductCommitmentEditor productId={p.id} initial={commitments.get(p.id)} labels={trustLabels}
+                        lang={lang} service={p.kind === COMMITMENT_SERVICE} />
+                  )}
                   {/* UX-02 : sur un BROUILLON seulement — la règle de l'atelier
                       numérique (on ne modifie qu'en brouillon) vaut pour la
                       photo que le public verra (SEC-01). */}

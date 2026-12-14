@@ -22,6 +22,7 @@ import { whatsappHref } from "@/lib/whatsapp";
 import { getCurrentUser } from "@/lib/auth";
 import { getLang } from "@/lib/i18n-server";
 import { t } from "@/lib/i18n";
+import { ordreVitrine, universeHref } from "@/lib/catalogue-universes";
 
 /**
  * Suggestions de recherche : les rayons actifs NON vides, à plat.
@@ -47,12 +48,13 @@ function suggestionsDepuisRayons(rayons: RayonMenu[]): SearchSuggestion[] {
  * Au défilement, logo et rayons se replient, les réglages restent accessibles.
  */
 export async function SiteNav({ activeHref, searchContext, searchPending = false, offres }: { offres?: Apercu[]; searchPending?: boolean; activeHref?: string; searchContext?: { query?: string; filters: Record<string, string> } } = {}) {
-  const [user, lang] = await Promise.all([getCurrentUser(), getLang()]);
+  const [user, lang, topupAvailability] = await Promise.all([getCurrentUser(), getLang(), getTopupAvailability()]);
   // Le menu vient de la BASE (`zabelie_categories`), jamais d'une liste écrite
   // en dur : les libellés sont traduits, les rayons vides sont marqués.
   const rayons = await getMenuRayons(lang);
   const wa = whatsappHref(t(lang, "wa.prefill"));
-  const topupAvailability = await getTopupAvailability();
+  const rayonsPublics = ordreVitrine(offres);
+  const noms = { objets: "universe.physical.short", numerique: "universe.digital.short", services: "universe.services" } as const;
 
   /* Compteur du panier — lu avec le client de SESSION : la RLS de 0058 ne
    * rend que le panier de l'appelant, donc aucun filtre applicatif à écrire
@@ -238,10 +240,9 @@ export async function SiteNav({ activeHref, searchContext, searchPending = false
           rayons={rayons}
           activeHref={activeHref}
           links={[
+            ...rayonsPublics.filter(r => r.present).map(({ key }) => ({ href: universeHref(key), label: t(lang, noms[key]) })),
             { href: "/categories", label: t(lang, "directory.short") },
-            { href: "/catalogue?univers=objets", label: t(lang, "universe.physical.short") },
-            { href: "/catalogue?univers=numerique", label: t(lang, "universe.digital.short") },
-            { href: "/catalogue?univers=services", label: t(lang, "universe.services") },
+            ...rayonsPublics.filter(r => !r.present).map(({ key }) => ({ href: universeHref(key), label: t(lang, noms[key]) })),
             { href: "/recharges", label: t(lang, "universe.recharges"), note: topupAvailability === "configured" ? undefined : t(lang, topupAvailability === "sandbox" ? "availability.testing" : "availability.paused") },
             { href: "/aide", label: t(lang, "nav.help") },
           ]}

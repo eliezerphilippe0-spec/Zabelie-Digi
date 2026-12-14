@@ -4,6 +4,7 @@ import { delaiAffichable, uniteDelai } from "@/lib/delai-constate";
 import { SEUIL_NOTE_AFFICHEE } from "@/lib/note-affichee";
 import type { SignauxBoutique } from "@/lib/reputation-boutique";
 import { reputationLibelles } from "@/lib/reputation-libelles";
+import { marketplaceCopy } from "@/lib/marketplace-copy";
 
 export function AvisRecents({ bilan, lang, boutique = false }: {
   bilan: SignauxBoutique["bilan"]; lang: Lang; boutique?: boolean;
@@ -41,6 +42,7 @@ export function AvisRecents({ bilan, lang, boutique = false }: {
 export function ReputationBoutique({ lang, signaux }: { lang: Lang; signaux: SignauxBoutique }) {
   const texte = reputationLibelles[lang];
   const { bilan, disponibilites, liens, delai } = signaux;
+  const conditions = marketplaceCopy(lang);
   const heures = delaiAffichable(delai);
   const unite = heures !== null ? uniteDelai(heures) : null;
   return (
@@ -52,6 +54,14 @@ export function ReputationBoutique({ lang, signaux }: { lang: Lang; signaux: Sig
             {t(lang, "product.reviews.note")} {texte.seuil.replace("{n}", String(SEUIL_NOTE_AFFICHEE))}
           </p>
           <AvisRecents bilan={bilan} lang={lang} boutique />
+          {signaux.reponses && <p className="mt-2 text-sm text-mist">
+            {({
+              fr: "Délai médian de réponse aux avis publics sur 90 jours",
+              ht: "Tan medyàn pou reponn kòmantè piblik sou 90 jou",
+              en: "Median reply time for public reviews over 90 days",
+              es: "Tiempo mediano de respuesta a reseñas públicas en 90 días",
+            })[lang]} · {signaux.reponses.heures || "< 1"} h (n = {signaux.reponses.n})
+          </p>}
           {liens.length > 0 && (
             <ul className="mt-3 divide-y divide-line">
               {liens.map(({ slug, title, total }) => (
@@ -81,8 +91,8 @@ export function ReputationBoutique({ lang, signaux }: { lang: Lang; signaux: Sig
                 <h3 className="text-base font-semibold">{texte.disponibilites}</h3>
                 <p className="mt-1 text-mist">{texte.confirmer}</p>
                 <ul className="mt-2 divide-y divide-line">
-                  {disponibilites.map(({ slug, title, le }) => (
-                    <li key={slug} className="flex items-center justify-between gap-3">
+                  {disponibilites.map(({ slug, title, le, jours, inclus }) => (
+                    <li key={slug} className="flex flex-wrap items-center justify-between gap-x-3 pb-2">
                       <Link prefetch={false} href={`/produit/${encodeURIComponent(slug)}#acheter`}
                         className="inline-flex min-h-11 min-w-0 items-center break-words underline underline-offset-4">
                         {title}
@@ -90,6 +100,11 @@ export function ReputationBoutique({ lang, signaux }: { lang: Lang; signaux: Sig
                       <time dateTime={le} className="shrink-0 tabular-nums text-mist">
                         {new Date(le).toLocaleDateString(lang === "ht" ? "fr-HT" : lang, { timeZone: "America/Port-au-Prince" })}
                       </time>
+                      <p className="basis-full text-mist">
+                        {jours !== null && <>{jours === 0 ? t(lang, "product.delivery.sameday")
+                          : tn(lang, jours, "product.delivery.days.one", "product.delivery.days", { days: String(jours) })} · </>}
+                        {conditions.fees} · {inclus ? conditions.included : conditions.quote}
+                      </p>
                     </li>
                   ))}
                 </ul>

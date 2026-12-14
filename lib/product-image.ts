@@ -22,6 +22,11 @@
 
 const ENABLED = process.env.NEXT_PUBLIC_SUPABASE_IMAGE_TRANSFORM === "1";
 
+export function photosCarte(url: string | null) {
+  if (!url || coverUrlAt(url, 320) === url) return undefined;
+  return [200, 320, 480, COVER_WIDTHS.card].map(w => `${coverUrlAt(url, w)} ${w}w`).join(", ");
+}
+
 /** Largeurs de rendu par surface — le plus petit qui reste net en 2×. */
 export const COVER_WIDTHS = {
   /** Carte de catalogue : bloc de 160 px de haut, grille jusqu'à 3 colonnes. */

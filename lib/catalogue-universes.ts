@@ -8,6 +8,14 @@ export const CATALOGUE_UNIVERSES = {
 } satisfies Record<string, { kind: ProductKind; title: I18nKey; description: I18nKey }>;
 export type CatalogueUniverse = keyof typeof CATALOGUE_UNIVERSES;
 
+/** Le lot visible donne un ordre de priorité, jamais une preuve de rupture. */
+export function ordreVitrine(offres: readonly { kind: ProductKind }[] = []) {
+  const types = new Set(offres.map(o => o.kind));
+  const cles = Object.keys(CATALOGUE_UNIVERSES) as CatalogueUniverse[];
+  return cles.map((key, index) => ({ key, index, present: types.has(CATALOGUE_UNIVERSES[key].kind) }))
+    .sort((a, b) => Number(b.present) - Number(a.present));
+}
+
 export function catalogueUniverse(value: unknown): CatalogueUniverse | undefined {
   return typeof value === "string" && Object.hasOwn(CATALOGUE_UNIVERSES, value)
     ? value as CatalogueUniverse : undefined;

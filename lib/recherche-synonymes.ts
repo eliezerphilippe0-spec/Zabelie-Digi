@@ -121,6 +121,18 @@ export function cleMot(mot: string): string {
     .trim();
 }
 
+// Les sigles sont des mots entiers, jamais des sous-chaînes (« social », « maison »).
+// Le motif SQL est constant, indépendant du texte saisi.
+export const NOMS_IA = ["intelligence artificielle", "entèlijans atifisyèl", "entelijans atifisyel", "artificial intelligence", "inteligencia artificial"] as const;
+const SUJET_IA = /(?:^|[^\p{L}\p{N}_])(?:ia|ai|intelligence artificielle|entelijans atifisyel|artificial intelligence|inteligencia artificial)(?=$|[^\p{L}\p{N}_])/u;
+const ALIAS_IA = new Set(["ia", "ai", ...NOMS_IA.map(cleMot)]);
+export function contientSujetIA(texte: string): boolean {
+  return SUJET_IA.test(cleMot(texte));
+}
+export function sujetIA(q: string): boolean {
+  return ALIAS_IA.has(cleMot(q).replace(/\s+/g, " "));
+}
+
 /** Clé normalisée → groupe. Construit une fois. */
 const INDEX: ReadonlyMap<string, readonly string[]> = (() => {
   const m = new Map<string, readonly string[]>();
@@ -158,6 +170,21 @@ export function variantesRecherche(q: string): string[] {
   };
 
   // La requête entière est une expression connue (« sac à dos », « dèlko »).
+  if (sujetIA(origine)) {
+    for (const nom of NOMS_IA) ajouter(nom);
+    return sortie;
+  }
+  // Les mots autour du sujet restent des critères. Une « formation en IA »
+  // ne doit pas se transformer en n’importe quelle annonce qui parle d’IA.
+  if (contientSujetIA(origine)) {
+    const expression = /(^|[^\p{L}\p{N}_])(?:ia|ai|intelligence artificielle|ent[eè]lijans atifisy[eè]l|artificial intelligence|inteligencia artificial)(?=$|[^\p{L}\p{N}_])/iu;
+    for (const forme of ["IA", "AI", ...NOMS_IA]) ajouter(origine.replace(expression, "$1" + forme));
+    if (/^(?:formation|fòmasyon|fomasyon)(?: en| an)? (?:ia|ai|intelligence artificielle|ent[eè]lijans atifisy[eè]l)$/iu.test(origine)) {
+      ajouter("formation en IA");
+      ajouter("fòmasyon an IA");
+      ajouter("formation en intelligence artificielle");
+    }
+  }
   for (const m of equivalents(cleMot(origine))) ajouter(m);
 
   // Un mot à la fois.
@@ -178,6 +205,12 @@ export function variantesRecherche(q: string): string[] {
  * déjà dans `lib/products.ts` : `%`, `,` et parenthèses casseraient la syntaxe.
  */
 export function clausesRecherche(q: string): string[] {
+  if (sujetIA(q)) {
+    return ["title", "description"].flatMap(champ => [
+      champ + ".imatch.\\yia\\y", champ + ".imatch.\\yai\\y",
+      ...NOMS_IA.map(nom => champ + ".ilike.%" + nom + "%"),
+    ]);
+  }
   return variantesRecherche(q)
     .map((v) => v.replace(/[%,()]/g, " ").trim())
     .filter(Boolean)

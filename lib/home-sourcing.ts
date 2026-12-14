@@ -1,4 +1,24 @@
 type Offre = { id: string; creatorId: string | null };
+import { estOffreEssai } from "./offre-essai";
+import { isDownloadable, type ProductKind } from "./product-kind";
+import { revisionOffre } from "./qualite-offre";
+import type { ProductCommitment } from "./product-commitments";
+
+/** Les dates ne concernent pas les fichiers. Un échec de lecture ne vaut
+ * jamais une rupture. Aucun changement de statut des annonces en base. */
+export function selonFraicheur<T extends Offre & { slug: string; kind: ProductKind }>(
+  lot: T[], conditions: Map<string, ProductCommitment> | null, maintenant = Date.now(),
+) {
+  const priorite = (p: T) => {
+    if (estOffreEssai(p.slug)) return 3;
+    if (!conditions || isDownloadable(p.kind)) return 0;
+    const c = conditions.get(p.id);
+    if (!c?.availability_confirmed_at) return 1;
+    return revisionOffre(c.availability_confirmed_at, c.next_available, maintenant) ? 0 : 2;
+  };
+  const poids = new Map(lot.map(p => [p.id, priorite(p)]));
+  return [...lot].sort((a,b) => poids.get(a.id)! - poids.get(b.id)!);
+}
 export const TAILLE_VITRINE = 60;
 
 /** Un tour par boutique. L’ordre de publication est conservé au sein de chaque boutique. */

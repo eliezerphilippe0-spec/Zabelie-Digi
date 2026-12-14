@@ -28,7 +28,9 @@ import { useEffect, useRef, useState } from "react";
  * `alt` porte le titre : c'est ce que lit quelqu'un dont l'image ne charge
  * pas — fréquent sur le terrain visé.
  */
-export function CardImage({ src, alt, size }: { src: string; alt: string; size: number }) {
+export function CardImage({ src, alt, size, priority, srcSet }: {
+  src: string; alt: string; size: number; priority?: boolean; srcSet?: string;
+}) {
   const ref = useRef<HTMLImageElement>(null);
   const [masquee, setMasquee] = useState(false);
 
@@ -42,10 +44,13 @@ export function CardImage({ src, alt, size }: { src: string; alt: string; size: 
     <img
       ref={ref}
       src={src}
+      srcSet={srcSet}
+      sizes={srcSet ? "(max-width: 639px) 45vw, (max-width: 1023px) 30vw, 240px" : undefined}
       alt={alt}
       width={size}
       height={size}
-      loading="lazy"
+      loading={priority ? "eager" : "lazy"}
+      fetchPriority={priority ? "high" : "auto"}
       decoding="async"
       onLoad={() => setMasquee(false)}
       className="absolute inset-0 h-full w-full object-cover transition-opacity"

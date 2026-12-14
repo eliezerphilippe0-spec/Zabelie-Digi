@@ -1,6 +1,24 @@
 import { expect, test } from "@playwright/test";
 import { SHOPPING_COPY } from "../lib/shopping-ai-copy";
 
+test("la formation en IA reste entière et la comparaison accepte les champs facultatifs vides", async ({ page, context, baseURL }) => {
+  const c = SHOPPING_COPY.fr;
+  await context.addCookies([{ name: "zabelie_lang", value: "fr", url: baseURL! }]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/assistant", { waitUntil: "networkidle" });
+  await page.getByRole("textbox", { name: c.phrase, exact: true }).fill("Je cherche une formation en IA à moins de 100 HTG.");
+  await page.getByRole("button", { name: c.apply, exact: true }).click();
+  await expect(page.getByLabel(c.query, { exact: true })).toHaveValue("formation en IA");
+  await expect(page.getByLabel(c.location, { exact: true })).toHaveValue("");
+  const reponse = page.waitForResponse(r => r.url().endsWith("/api/ai/shopping") && r.request().method() === "POST");
+  await page.getByRole("button", { name: c.search, exact: true }).click();
+  const bilan = await (await reponse).json();
+  expect(bilan.intent).toMatchObject({ query: "formation en IA", location: "", need: "", budgetHtg: 99 });
+  expect(bilan.question).toBeNull();
+  expect(bilan).not.toHaveProperty("localite");
+  await expect(page.getByText(c.localiteInconnue)).toHaveCount(0);
+});
+
 for (const lang of ["fr", "ht", "en", "es"] as const) {
   test("la phrase reste sur l’appareil et les critères restent modifiables en " + lang, async ({ page, context, baseURL }) => {
     const c = SHOPPING_COPY[lang];

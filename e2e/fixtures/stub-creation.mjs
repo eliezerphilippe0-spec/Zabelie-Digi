@@ -425,7 +425,10 @@ const server = createServer(async (req, res) => {
     const lignes = [...produits.values()].filter((x) =>
       (role === "service" || x.seller_id === moi || x.status === "published")
       && (!lien || x.zabelie_authoring_project_id === lien)
-      && ["id", "slug", "status", "kind", "category"].every((k) => !u.searchParams.has(k) || String(x[k]) === eq(k))
+      // PostgREST peut cumuler une égalité et une exclusion sur le même champ.
+      && ["id", "slug", "status", "kind", "category"].every((k) => u.searchParams.getAll(k).every((filtre) =>
+        filtre.startsWith("neq.") ? x[k] != null && String(x[k]) !== filtre.slice(4)
+          : String(x[k]) === filtre.replace(/^eq\./, "")))
       && (!u.searchParams.has("in_stock") || String(x.in_stock) === eq("in_stock")))
       .map((x) => ({ ...x, seller: { display_name: ADMINS.has(x.seller_id) ? "Admin Tès" : "Vandè Tès" }, sous_rayon: null }));
     if (!objet()) {

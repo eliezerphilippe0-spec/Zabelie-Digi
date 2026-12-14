@@ -8,6 +8,46 @@ export type CommandeMesuree = LigneVente & {
 };
 const JOUR = 86400000;
 
+export type AchatObserve = CommandeMesuree & {
+  group_id: string | null;
+  remise: { status: string; auto_received: boolean } | null;
+};
+
+/** Fenêtre complète de 30 jours après le premier achat observé entre J-60
+ * et J-30. Plusieurs lignes du même panier ne sont pas un retour. */
+export function bilanAcheteurs(lignes: AchatObserve[], fin: number) {
+  const achats = new Map<string, AchatObserve[]>();
+  let annules = 0, litiges = 0, suivis = 0, recus = 0;
+  for (const c of lignes) {
+    const date = Date.parse(c.created_at);
+    const vendeur = c.products?.seller_id;
+    if (!vendeur || !valable(c, vendeur, date, fin - 60 * JOUR, fin)) continue;
+    if (date >= fin - 30 * JOUR) {
+      if (c.status === "cancelled") annules++;
+      if (c.status === "disputed") litiges++;
+      if (c.remise && (confirmee(c, vendeur) || c.status === "disputed")) {
+        suivis++;
+        if (c.remise.status === "received" && c.remise.auto_received === false && c.status === "delivered") recus++;
+      }
+    }
+    if (confirmee(c, vendeur)) {
+      const liste = achats.get(c.buyer_id) ?? [];
+      liste.push(c);
+      achats.set(c.buyer_id, liste);
+    }
+  }
+  let eligibles = 0, revenus = 0;
+  for (const liste of achats.values()) {
+    const [premier, ...suite] = liste.sort((a,b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+    const debut = Date.parse(premier.created_at);
+    if (debut >= fin - 30 * JOUR) continue;
+    eligibles++;
+    if (suite.some(c => (!premier.group_id || premier.group_id !== c.group_id) &&
+      Date.parse(c.created_at) > debut && Date.parse(c.created_at) <= debut + 30 * JOUR)) revenus++;
+  }
+  return { annules, litiges, suivis, recus, eligibles, revenus };
+}
+
 function valable(c: CommandeMesuree, vendeur: string, date: number, debut: number, fin: number) {
   return c.buyer?.is_test === false && c.buyer.suspended_at === null &&
     c.products?.seller?.is_test === false && c.products.seller.suspended_at === null &&

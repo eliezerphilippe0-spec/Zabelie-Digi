@@ -1,3 +1,4 @@
+import { estOffreEssai } from "@/lib/offre-essai";
 import { recommendationAttribution } from "@/lib/product-offers";
 import { offerAttribution } from "@/lib/product-offers-server";
 import { getKobaraAvailability, kobaraProposable, monCashDirectProposable, stripeProposable } from "@/lib/payment-availability";
@@ -289,13 +290,13 @@ export async function POST(req: Request) {
   const { data: product, error: prodErr } = await admin
     .from("products")
     .select(
-      "id, title, price_htg, status, seller_id, kind, category_id, product_assets(count)"
+      "id, slug, title, price_htg, status, seller_id, kind, category_id, product_assets(count)"
     )
     .eq("id", productId)
     .eq("status", "published")
     .single();
 
-  if (prodErr || !product) {
+  if (prodErr || !product || estOffreEssai(product.slug)) {
     return NextResponse.json({ error: t(lang, "api.product.notfound") }, { status: 404 });
   }
   if (product.seller_id === user.id) {

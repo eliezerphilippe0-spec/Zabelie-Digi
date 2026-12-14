@@ -1,10 +1,12 @@
 import { noteAffichee } from "@/lib/note-affichee";
+import { SLUG_ESSAI, estOffreEssai } from "@/lib/offre-essai";
+import { paiementEnLigneProposable } from "@/lib/payment-availability";
 import { TAILLE_VITRINE } from "@/lib/home-sourcing";
 import { cache } from "react";
 import type { CatalogueSort } from "@/lib/catalogue-query";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { clausesRecherche, variantesRecherche } from "@/lib/recherche-synonymes";
+import { clausesRecherche, contientSujetIA, sujetIA, variantesRecherche } from "@/lib/recherche-synonymes";
 import { getSellerIdsInZone } from "@/lib/zones";
 import { PRODUCTS as SAMPLE, type ProductKind } from "@/lib/sample-data";
 
@@ -268,7 +270,9 @@ function filterSample(
     out = out.filter((p) => p.category === cat);
   }
   const q = filters?.q?.trim().toLowerCase();
-  if (q) {
+  if (q && sujetIA(q)) {
+    out = out.filter(p => contientSujetIA([p.title, p.blurb, p.creator, p.category].join(" ")));
+  } else if (q) {
     // Mêmes synonymes que la base (lib/recherche-synonymes.ts).
     const variantes = variantesRecherche(q).map((v) => v.toLowerCase());
     out = out.filter((p) => {
@@ -300,6 +304,7 @@ export async function getPublishedProducts(
 
   const { data, error } = await runTolerantOfMissingStock<Row[]>((withStockFilter) => {
     let query = supabase.from("products").select(SELECT).eq("status", "published");
+    if (paiementEnLigneProposable()) query = query.neq("slug", SLUG_ESSAI);
     // Spec §9 : un produit en rupture n'apparaît pas dans les résultats — un
     // catalogue fantôme détruit la confiance plus vite qu'une offre courte.
     // Sa FICHE reste accessible (lien WhatsApp partagé) et affiche la rupture.
@@ -382,6 +387,7 @@ export async function getCatalogueCategories(kind?: ProductKind): Promise<string
     // Borne : la barre n'a pas vocation à refléter un catalogue immense, et
     // une requête non bornée sur une page servie à chaque visite se paie.
     .limit(2000);
+  if (paiementEnLigneProposable()) query = query.neq("slug", SLUG_ESSAI);
   if (kind) query = query.eq("kind", kind);
   const { data, error } = await query;
 
@@ -493,10 +499,10 @@ const publishedPageForRender = cache(async (serialized: string): Promise<Product
   if (q) {
     const { data: matchingSellers } = await supabase
       .from("profiles")
-      .select("id")
+      .select("id, display_name")
       .ilike("display_name", `%${q}%`)
       .limit(50);
-    sellerIds = (matchingSellers ?? []).map((s) => s.id);
+    sellerIds = (matchingSellers ?? []).filter(s => !sujetIA(q) || contientSujetIA(s.display_name ?? "")).map((s) => s.id);
   }
 
   const { data, error, count } = await runTolerantOfMissingStock<Row[]>((withStockFilter) => {
@@ -507,6 +513,7 @@ const publishedPageForRender = cache(async (serialized: string): Promise<Product
       .from("products")
       .select(SELECT, { count: "exact" })
       .eq("status", "published");
+    if (paiementEnLigneProposable()) query = query.neq("slug", SLUG_ESSAI);
     // Spec §9 : un produit en rupture n'apparaît pas dans les résultats — un
     // catalogue fantôme détruit la confiance plus vite qu'une offre courte.
     // Sa FICHE reste accessible (lien WhatsApp partagé) et affiche la rupture.
@@ -616,7 +623,7 @@ export async function getProductsBySeller(
     .order("created_at", { ascending: false });
 
   if (error || !data) return [];
-  return (data as unknown as Row[]).map(rowAsView);
+  return (data as unknown as Row[]).filter(r => !estOffreEssai(r.slug) || !paiementEnLigneProposable()).map(rowAsView);
 }
 
 /**
@@ -637,5 +644,5 @@ export async function getProductsForSitemap(): Promise<ProductView[]> {
     .limit(5000);
 
   if (error || !data) return [];
-  return (data as unknown as Row[]).map(rowAsView);
+  return (data as unknown as Row[]).filter(r => !estOffreEssai(r.slug)).map(rowAsView);
 }

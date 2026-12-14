@@ -1,5 +1,6 @@
 import type { ShoppingIntent } from "@/lib/shopping-ai";
 import { KIND_FILE, KIND_PHYSICAL, KIND_SERVICE } from "@/lib/product-kind";
+import { cleMot, sujetIA } from "@/lib/recherche-synonymes";
 
 /** Analyse locale. Les noms de lieux restent du texte à valider par le serveur. */
 export const OCCASIONS = ["birthday", "school", "wedding", "holiday"] as const;
@@ -56,7 +57,7 @@ function nettoyer(texte: string) {
 }
 
 /** L'acheteur peut relire chaque champ avant de demander les offres. */
-export function lirePhraseAchat(message: string, precedent: ShoppingIntent): Lecture {
+export function lirePhraseAchat(message: string, precedent: ShoppingIntent, communes: readonly string[] = []): Lecture {
   const texte = message.normalize("NFC").trim().slice(0, 1000);
   if (contientCoordonnees(texte)) return { intent: precedent, alerte: "sensitive" };
   const { budget, alerte, expression } = lireBudget(texte, precedent);
@@ -65,7 +66,7 @@ export function lirePhraseAchat(message: string, precedent: ShoppingIntent): Lec
   let reste = texte;
   if (expression) {
     const debut = texte.indexOf(expression);
-    const avant = texte.slice(0, debut).replace(/(?<!\p{L})(?:(?:budget|bidj[eè]|presupuesto)(?:\s+(?:maximum|max|m se|est))?(?:\s+de)?|moins de|jusqu['’]à|maximum|max|ki pa depase|pa plis pase|anba|up to|under|less than|at most|hasta|(?:por )?menos de|por|pour|for|pou|à)[\s,:]*$/iu, "");
+    const avant = texte.slice(0, debut).replace(/(?<!\p{L})(?:(?:budget|bidj[eè]|presupuesto)(?:\s+(?:maximum|max|m se|est))?(?:\s+de)?|(?:à )?moins de|jusqu['’]à|maximum|max|ki pa depase|pa plis pase|anba|up to|under|less than|at most|hasta|(?:por )?menos de|por|pour|for|pou|à)[\s,:]*$/iu, "");
     reste = nettoyer(avant + " " + texte.slice(debut + expression.length).replace(/^\s*(?:maximum|max|au plus|or less|o menos)(?!\p{L})/iu, ""));
   }
   if (!reste) return { intent };
@@ -77,9 +78,16 @@ export function lirePhraseAchat(message: string, precedent: ShoppingIntent): Lec
     const avant = reste.slice(0, occurrence.index).replace(/(?:(?:pour|pou|for|para|de|d['’])\s*)?(?:la |un |une |l['’]|yon |a |the |el |una )?$/iu, "");
     reste = nettoyer(avant + " " + reste.slice((occurrence.index ?? 0) + occurrence[0].length));
   }
-  // Le dernier « à » garde par exemple « filtre à huile » et « sac à dos » intacts.
-  // Le serveur reste seul juge du lieu, y compris pour « Okap ou Limbé ».
-  const lieux = [...reste.matchAll(/(?<!\p{L})(?:à|près de|dans la commune de|nan|b[oò] kote|in|near|en|cerca de)\s+(?!(?:huile|dos|eau|caf[eé]|main|gaz|m[eé]tal|bois|cuir)(?!\p{L}))/giu)];
+  // « en », « in » et « nan » introduisent aussi une spécialité. On les
+  // vérifie avec les communes déjà chargées, sans envoyer la phrase.
+  const prefixes = [...reste.matchAll(/(?<!\p{L})(?:à|près de|dans la commune de|nan|b[oò] kote|in|near|en|cerca de)\s+(?!(?:huile|dos|eau|caf[eé]|main|gaz|m[eé]tal|bois|cuir)(?!\p{L}))/giu)];
+  const lieux = prefixes.filter((prefixe, i) => {
+    if (!/^(?:en|in|nan)\s/iu.test(prefixe[0])) return true;
+    const lieu = reste.slice(prefixe.index + prefixe[0].length, prefixes[i + 1]?.index)
+      .split(/[,;.!?]|\s+(?:pour|pou|for|para)\s+/iu)[0].trim();
+    if (sujetIA(lieu) || /^(?:informatique|ligne|anglais|français|créole|espagnol)$/iu.test(lieu)) return false;
+    return !communes.length || communes.some(c => cleMot(lieu) === cleMot(c) || cleMot(lieu).startsWith(cleMot(c) + " "));
+  });
   if (lieux.length > 1) return { intent: { ...intent, location: "" }, alerte: "localiteInconnue" };
   const lieu = lieux.at(-1);
   if (lieu) {
@@ -101,10 +109,6 @@ export function lirePhraseAchat(message: string, precedent: ShoppingIntent): Lec
   if (/(?<!\p{L})(?:prestation|service|s[eè]vis|servicio)(?!\p{L})/iu.test(reste)) intent.kind = KIND_SERVICE;
   if (/(?<!\p{L})(?:objet|produit physique|pwodwi fizik|physical item|producto f[ií]sico)(?!\p{L})/iu.test(reste)) intent.kind = KIND_PHYSICAL;
   reste = nettoyer(reste);
-  if (reste && !expression && !lieu && !occasions.length && precedent.query && precedent.budgetHtg !== null) {
-    if (!precedent.need && !precedent.occasion) return { intent: { ...intent, need: reste.slice(0, 300) } };
-    if (!precedent.location) return { intent: { ...intent, location: reste.slice(0, 120) } };
-  }
   if (reste) intent.query = reste.slice(0, 160);
   return { intent };
 }

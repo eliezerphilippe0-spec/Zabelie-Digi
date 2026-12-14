@@ -125,7 +125,8 @@ const RANK = readFileSync("lib/shopping-ai.ts", "utf8");
 const UI = readFileSync("components/shopping-assistant.tsx", "utf8");
 
 test("route : la localité est reconnue PAR LE CODE, et la zone reconnue part au catalogue", () => {
-  assert.match(ROUTE, /const zone = question \? null : zoneDepuisTexte\(await getZonesActives\(\), intent\.location\)/);
+  assert.match(ROUTE, /const zone = question \|\| !intent\.location \? null : zoneDepuisTexte\(await getZonesActives\(\), intent\.location\)/);
+  assert.match(ROUTE, /question \|\| !intent\.location \? \{\} : \{ localite/);
   assert.match(ROUTE, /getShoppingRecommendations\(intent, input\.sellerId, zone\?\.id \?\? null\)/);
 });
 

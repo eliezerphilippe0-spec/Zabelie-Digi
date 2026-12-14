@@ -11,8 +11,7 @@ import type { ProductView } from "../lib/products";
  * Quatre décisions, chacune éprouvée par un cas où elle rougirait :
  *   • pas de note sur zéro avis ;
  *   • le prix est celui affiché (flash compris), en HTG ;
- *   • un fichier ou une prestation est « en stock » par nature, un physique
- *     suit son stock réel ;
+ *   • un service n’est pas un objet en stock, un physique suit son stock réel ;
  *   • la page rend ce balisage, calculé à partir des MÊMES sources qu'elle.
  */
 
@@ -39,7 +38,7 @@ const base = (sur: Partial<ProductView> = {}): ProductView => ({
 
 test("J1 — zéro avis → aucun AggregateRating (une note inventée serait une pénalité)", () => {
   const ld = jsonLdProduit(base(), { prixHtg: 300, disponible: null });
-  assert.equal(ld["@type"], "Product");
+  assert.equal(ld["@type"], "Service");
   assert.ok(!("aggregateRating" in ld), "aggregateRating ne doit pas exister à 0 avis");
 });
 
@@ -66,7 +65,7 @@ test("J3 — le prix est celui affiché (flash compris), en HTG, en chaîne", ()
   assert.equal(ld.offers.url, ld.url);
 });
 
-test("J4 — disponibilité : fichier et prestation en stock par nature ; physique suit son stock", () => {
+test("J4 — un créneau ou un stock inconnu ne sont jamais promis", () => {
   const dispo = (p: ProductView, d: boolean | null) =>
     (jsonLdProduit(p, { prixHtg: 100, disponible: d }) as { offers: { availability: string } }).offers.availability;
   // ⚠️ Le type téléchargeable s'appelle `fichier` dans l'union (pas `file`) :
@@ -74,10 +73,11 @@ test("J4 — disponibilité : fichier et prestation en stock par nature ; physiq
   // rouge sur le vrai code — donc les mutations de ce fichier ne prouvaient
   // rien avant cette ligne. Le témoin d'abord.
   assert.match(dispo(base({ kind: "fichier" }), false), /InStock$/, "un fichier ne s'épuise pas, même si on lui passe false");
-  assert.match(dispo(base({ kind: "service" }), false), /InStock$/, "une prestation se réserve");
+  assert.equal(dispo(base({ kind: "service" }), false), undefined);
+  assert.equal(dispo(base({ kind: "service" }), true), undefined);
   assert.match(dispo(base({ kind: "physical" }), true), /InStock$/);
   assert.match(dispo(base({ kind: "physical" }), false), /OutOfStock$/, "un physique à zéro le DIT");
-  assert.match(dispo(base({ kind: "physical" }), null), /InStock$/, "stock inconnu ≠ rupture");
+  assert.equal(dispo(base({ kind: "physical" }), null), undefined);
 });
 
 test("J5 — image et catégorie seulement si elles existent (pas de champ vide)", () => {
@@ -90,6 +90,9 @@ test("J5 — image et catégorie seulement si elles existent (pas de champ vide)
 /* ── J6 — CROISEMENT : la page rend le balisage depuis les MÊMES sources ── */
 test("J6 — /produit/[slug] calcule le JSON-LD depuis flash et physical, et le rend", () => {
   const page = readFileSync(join(import.meta.dirname, "..", "app/produit/[slug]/page.tsx"), "utf8");
+  assert.match(page, /\{!aucunRail && !essai && \(\s*<script nonce=/);
+  assert.match(page, /robots: essai \? \{ index: false, follow: true \} : langue\.robots/);
+  assert.match(page, /if \(essai\) return \[\];/);
   assert.match(
     page,
     /const jsonLd = jsonLdProduit\(product, \{\s*prixHtg: flash \? flash\.prixFlashHtg : product\.priceHTG,\s*disponible: physical \? physical\.variants\.some\(\(v\) => v\.available > 0\) : null,\s*\}\);/,
@@ -100,4 +103,12 @@ test("J6 — /produit/[slug] calcule le JSON-LD depuis flash et physical, et le 
     /<script\s+nonce=\{\(await headers\(\)\)\.get\("x-zabelie-nonce"\) \?\? undefined\}\s+type="application\/ld\+json"\s+dangerouslySetInnerHTML=\{\{ __html: JSON\.stringify\(jsonLd\)\.replace\(\/<\/g, "\\\\u003c"\) \}\}/,
     "le balisage doit être RENDU, pas seulement calculé"
   );
+});
+
+test("la carte de partage ne promet ni paiement ni tarif de démonstration", () => {
+  const carte = readFileSync("app/produit/[slug]/opengraph-image.tsx", "utf8");
+  assert.doesNotMatch(carte, /Paiement MonCash/);
+  assert.match(carte, /const price = product && !essai \? formatHTG/);
+  assert.match(carte, /essai \? libelleEssai\[lang\]/);
+  assert.match(carte, /!paiementEnLigneProposable\(\)/);
 });

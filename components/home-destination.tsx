@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { CLE_DESTINATION, initial, lectureOnglet, type ChoixVisite } from "@/lib/destination-visite";
 import type { Departement } from "@/lib/home-destinations";
 import type { HomeCopy } from "@/lib/home-copy";
 import { Icone } from "@/components/icone";
@@ -10,19 +11,33 @@ import { Icone } from "@/components/icone";
 export function HomeDestination({ zones, labels, catalogue, guide, commune }: {
   zones: Departement[]; labels: HomeCopy; catalogue: string; guide: string; commune: string;
 }) {
-  const [proche, setProche] = useState(false);
-  const [choix, setChoix] = useState("");
+  const [visite, setVisite] = useState(initial);
+  useEffect(() => {
+    const restaurer = () => setVisite(lectureOnglet());
+    restaurer();
+    window.addEventListener("pageshow", restaurer);
+    return () => window.removeEventListener("pageshow", restaurer);
+  }, []);
+  function changer(modif: Partial<ChoixVisite>) {
+    const v = { ...visite, ...modif };
+    setVisite(v);
+    try { sessionStorage.setItem(CLE_DESTINATION, JSON.stringify(v)); }
+    catch { /* Navigation en mémoire, y compris si le stockage est bloqué. */ }
+  }
+  const { proche } = visite;
+  const choix = proche ? visite.ailleurs : visite.ici;
+  // Toujours reconstruire le lien à partir des zones actives du serveur.
   const options = zones.flatMap(d => [d, ...d.communes]);
   const destination = options.find(z => z.href === choix);
   const selectId = "home-commune";
   return (
     <div className="home-destination">
       <div className="home-intent">
-        <button type="button" aria-pressed={!proche} onClick={() => setProche(false)}>
+        <button type="button" aria-pressed={!proche} onClick={() => changer({ proche: false })}>
           <Icone taille={16}><circle cx="12" cy="8" r="4" /><path d="M4 21v-2a8 6 0 0 1 16 0v2" /></Icone>
           {labels.here}
         </button>
-        <button type="button" aria-pressed={proche} onClick={() => setProche(true)}>
+        <button type="button" aria-pressed={proche} onClick={() => changer({ proche: true })}>
           <Icone taille={16}><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C1 8 5-3 12 8Zm0 0C23 8 19-3 12 8Z" /></Icone>
           {labels.relative}
         </button>
@@ -32,7 +47,8 @@ export function HomeDestination({ zones, labels, catalogue, guide, commune }: {
           <label className="home-locality" htmlFor={selectId}>
             <Icone taille={16}><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></Icone>
             <span className="sr-only">{labels.choose}</span>
-            <select className="champ" id={selectId} value={destination?.href ?? ""} onChange={e => setChoix(e.target.value)}>
+            <select className="champ" id={selectId} value={destination?.href ?? ""}
+              onChange={e => changer(proche ? { ailleurs: e.target.value } : { ici: e.target.value })}>
               <option value="">{commune}</option>
               {zones.map(dep => (
                 <optgroup label={dep.label} key={dep.href}>

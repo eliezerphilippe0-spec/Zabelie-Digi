@@ -1,4 +1,7 @@
 import { supportCopy } from "@/lib/support-copy";
+import { PartageRemise } from "@/components/partage-remise";
+import { etapeAchat } from "@/lib/suivi-proche";
+import { suiviProche } from "@/lib/suivi-proche-libelles";
 import { OrderHelp } from "@/components/order-help";
 import { ProductOffers } from "@/components/product-offers";
 import { Prix } from "@/components/prix";
@@ -210,7 +213,7 @@ export default async function MesAchatsPage({ searchParams }: {
       suivi.status === "shipped" && suivi.shipped_at
         ? new Date(
             new Date(suivi.shipped_at).getTime() + joursReception * 86_400_000
-          ).toLocaleDateString("fr-HT")
+          ).toLocaleString(lg === "ht" ? "fr-HT" : lg, { timeZone: "America/Port-au-Prince", dateStyle: "medium", timeStyle: "long" })
         : null;
     return (
       <div className="mt-1 flex flex-col items-end gap-1">
@@ -288,6 +291,7 @@ export default async function MesAchatsPage({ searchParams }: {
         <ul className="mt-6 space-y-4">
           {orders.map((o) => {
             const confirmed = purchaseIsConfirmed(o.status);
+            const etape = etapeAchat(o.status, suivis.get(o.id)?.status);
             const offre = confirmed && o.product ? suite?.racheter.get(o.product.id) : undefined;
             return <li key={o.id} className="rounded-xl border border-line bg-surface/60 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3 text-xs text-mist">
@@ -307,6 +311,9 @@ export default async function MesAchatsPage({ searchParams }: {
                   </div>}
                   {zoneParCommande.has(o.id) && <ZoneCommande libelle={zoneParCommande.get(o.id)!} lang={lang}/>}
                   {recipientByOrder.has(o.id) && <RecipientDetails recipient={recipientByOrder.get(o.id)!} lang={lang}/>}
+                  {etape && <p className="mt-3 max-w-lg text-sm">{suiviProche[lang][etape === "check" && !recipientByOrder.has(o.id) ? "self" : etape]}</p>}
+                  {recipientByOrder.has(o.id) && (confirmed || o.status === "disputed") && <PartageRemise commande={o.id} titulaire={buyerId}
+                    creer={etape === "plan" || etape === "check"} c={suiviProche[lang]} />}
                   {recipientReadError && <p className="mt-2 text-xs text-mist">{t(lang, "recipient.unavailable")}</p>}
                   {o.status === "pending" && <p className="mt-2 max-w-lg text-sm text-mist">{t(lang, "purchases.pending.hint")}</p>}
                   <OrderHelp caseLabel={supportCopy(lang).helpLink} orderId={o.id} orderRef={o.order_ref || o.id} productId={o.product?.id} labels={marketplaceCopy(lang)} supportUrl={whatsappHref()} messageLabels={{ placeholder: t(lang, "msg.placeholder"), send: t(lang, "msg.send"), sending: t(lang, "msg.sending"), sent: t(lang, "msg.sent"), warn: t(lang, "msg.warn") }}/>

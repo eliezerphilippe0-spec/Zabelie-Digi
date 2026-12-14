@@ -16,8 +16,8 @@ export type ZelleRecipient = {
   name: string;
 };
 
-export function isZelleEnabled(): boolean {
-  return Boolean(process.env.ZELLE_RECIPIENT);
+export function isZelleEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(env.ZELLE_RECIPIENT);
 }
 
 export function zelleRecipient(): ZelleRecipient {

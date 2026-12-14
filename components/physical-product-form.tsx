@@ -25,6 +25,7 @@ import { publishReviewKey } from "@/lib/publish-draft";
 import { publishDraftCopy } from "@/lib/publish-draft-copy";
 import { useSessionDraft } from "@/lib/use-session-draft";
 import { MessageErreur } from "@/components/message-erreur";
+import { ConseilsOffre } from "@/components/conseils-offre";
 
 /**
  * Création d'un produit physique (chantier B — UI vendeur).
@@ -743,6 +744,11 @@ export function PhysicalProductForm({
       </details>
 
       {error && <MessageErreur>{error}</MessageErreur>}
+
+      <ConseilsOffre lang={lang} offre={{
+        kind: KIND_PHYSICAL, title, description, etat, priceHTG: price, quantity,
+        photo: Boolean(photo), variants: showVariants ? variants : null,
+      }} />
 
       {/* Attestation : obligatoire, jamais pré-cochée. Placée APRÈS le bouton
           serait invisible sur un écran de 360 px — elle vient donc avant. */}

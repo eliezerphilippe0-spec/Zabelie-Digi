@@ -10,12 +10,12 @@ import { SHOPPING_COPY } from "../lib/shopping-ai-copy";
 const intent = ShoppingIntentSchema.parse({ query: "Téléphone", budgetHtg: 25000, need: "photo", location: "Delmas" });
 const candidate = (id: string, patch: Partial<ShoppingCandidate> = {}): ShoppingCandidate => ({ id, slug: id, title: "Téléphone", description: "photo", sellerId: "seller-a", kind: KIND_PHYSICAL, priceHtg: 10000, ratingAverage: null, ratingCount: 0, available: true, ...patch });
 
-test("collects need, HTG budget and locality progressively, including a zero budget", () => {
+test("query and HTG budget are required, use and locality are optional even at zero", () => {
   let i = ShoppingIntentSchema.parse({});
   assert.equal(nextShoppingQuestion(i), "query");
   i = { ...i, query: "guide" }; assert.equal(nextShoppingQuestion(i), "budgetHtg");
-  i = { ...i, budgetHtg: 0 }; assert.equal(nextShoppingQuestion(i), "need");
-  i = { ...i, need: "apprendre" }; assert.equal(nextShoppingQuestion(i), "location");
+  i = { ...i, budgetHtg: 0 }; assert.equal(nextShoppingQuestion(i), null);
+  i = { ...i, need: "apprendre" }; assert.equal(nextShoppingQuestion(i), null);
   assert.equal(nextShoppingQuestion({ ...i, location: "Montréal" }), null);
 });
 

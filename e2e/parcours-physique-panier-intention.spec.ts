@@ -1,6 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { t } from "../lib/i18n";
 import { CLE_PANIER_VISITEUR } from "../lib/panier-visiteur";
+import { CLE_PANIER_APPAREIL } from "../lib/panier-visiteur-memoire";
+import { formatHTG } from "../lib/sample-data";
 
 /**
  * « AJOUTER AU PANIER » SANS COMPTE — l'intention survit à la connexion.
@@ -133,6 +135,29 @@ test("panier visiteur : ajout local, compteur mobile, rechargement et retrait sa
   await expect(page.locator(".barre-nav-compteur")).toHaveCount(0);
   expect(await contenuLocal(page)).toBeNull();
   expect(ecritures).toEqual([]);
+});
+
+test("panier visiteur : sous-total à jour, partage volontaire dans le navigateur et effacement partout", async ({ page, context }) => {
+  const ecritures = await panier(page, { connecte: true });
+  await page.goto(FILTRE);
+  await page.getByRole("button", { name: t("fr", "cart.add"), exact: true }).click();
+  await page.getByRole("link", { name: t("fr", "cart.see"), exact: true }).click();
+  await expect(page.getByText("Sous-total indicatif · 1 article")).toBeVisible();
+  await expect(page.locator("main .prix")).toHaveText([formatHTG(1500), formatHTG(1500)]);
+  const autre = await context.newPage();
+  await autre.goto("/panier");
+  await expect(autre.getByText(/Ajoutez des articles sans compte/)).toBeVisible();
+  expect(await autre.evaluate(k => localStorage.getItem(k), CLE_PANIER_APPAREIL)).toBeNull();
+  await page.getByRole("button", { name: /Garder ce panier 7 jours/ }).click();
+  await expect(autre.locator("main a[href='" + FILTRE + "']")).toBeVisible();
+  expect(await contenuLocal(page)).toBeNull();
+  await autre.reload();
+  await expect(autre.getByText("Sous-total indicatif · 1 article")).toBeVisible();
+  await autre.getByRole("button", { name: "Effacer le panier invité" }).click();
+  await expect(page.getByText(/Ajoutez des articles sans compte/)).toBeVisible();
+  expect(await page.evaluate(k => localStorage.getItem(k), CLE_PANIER_APPAREIL)).toBeNull();
+  expect(ecritures).toEqual([]);
+  await autre.close();
 });
 
 test("panier visiteur : confirmer après connexion, conserver en cas de panne, réessayer sans doublon", async ({ page }) => {

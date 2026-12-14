@@ -7,6 +7,7 @@ import { normalizeRecipient } from "../lib/order-recipient";
 import { normaliserNumeroHaiti } from "../lib/rechaj";
 import { parseZoneRemise } from "../lib/zone-remise";
 import { t } from "../lib/i18n";
+import { SLUG_ESSAI } from "../lib/offre-essai";
 import { database, loadRoute, type Query } from "./helpers/route-harness";
 
 const KEY = "11111111-1111-4111-8111-111111111111";
@@ -25,7 +26,7 @@ test("attempt identity is stable, scoped to the verified buyer and bounded", () 
   }
 });
 
-function fixture(options: { missingOriginal?: boolean; readError?: boolean; sessionError?: boolean; sessionCommittedError?: boolean; paid?: boolean; operatorError?: boolean; legacySchema?: boolean; groupedOriginal?: boolean;
+function fixture(options: { slug?: string; missingOriginal?: boolean; readError?: boolean; sessionError?: boolean; sessionCommittedError?: boolean; paid?: boolean; operatorError?: boolean; legacySchema?: boolean; groupedOriginal?: boolean;
   firstPaymentFailure?: boolean; firstPaymentCommittedError?: boolean; digital?: boolean; physical?: boolean; stockStatus?: string; expiredStock?: boolean; stockReadError?: boolean; noStock?: boolean; age?: number;
   recharge?: boolean; zoneWriteError?: string; metadataWriteError?: string; metadataReadError?: boolean; deferFirstPaymentClaim?: boolean; ownProduct?: boolean; env?: Record<string, string> } = {}) {
   const orders = new Map<string, Record<string, unknown>>();
@@ -51,7 +52,7 @@ function fixture(options: { missingOriginal?: boolean; readError?: boolean; sess
   const paymentClaimEntered = new Promise<void>(resolve => { notifyPaymentClaim = resolve; });
   function step(query: Query, name: string) { return query.steps.find(([s]) => s === name)?.[1]; }
   const db = database(async query => {
-    if (query.table === "products") return { data: { id: "product", seller_id: options.ownProduct ? "buyer" : "seller", kind: options.physical ? "physical" : options.digital ? "fichier" : "service", price_htg: currentPrice, category_id: currentRecharge ? "category" : null, product_assets: [{ count: 1 }] }, error: null };
+    if (query.table === "products") return { data: { id: "product", slug: options.slug ?? "atelier", seller_id: options.ownProduct ? "buyer" : "seller", kind: options.physical ? "physical" : options.digital ? "fichier" : "service", price_htg: currentPrice, category_id: currentRecharge ? "category" : null, product_assets: [{ count: 1 }] }, error: null };
     if (query.table === "orders" && step(query, "insert")) {
       const input = step(query, "insert")![0] as Record<string, unknown>;
       // Postgres supplies a fresh default id if the application omits it.
@@ -170,6 +171,20 @@ function fixture(options: { missingOriginal?: boolean; readError?: boolean; sess
     })),
   };
 }
+
+test("la démonstration est exclue par le slug lu en base avant toute commande", async () => {
+  const essai = fixture({ slug: SLUG_ESSAI });
+  const refus = await essai.post(KEY, { slug: "autre-offre" });
+  assert.equal(refus.status, 404);
+  assert.equal((await refus.json()).error, t("fr", "api.product.notfound"));
+  assert.equal(essai.orders.size + essai.payments.size + essai.stockCalls.length + essai.operatorCalls.length, 0);
+  const lecture = essai.db.queries.find(q => q.table === "products")?.steps.find(([etape]) => etape === "select");
+  assert.match(String(lecture?.[1][0]), /\bslug\b/);
+
+  const voisine = fixture({ slug: SLUG_ESSAI + "-atelier" });
+  assert.equal((await voisine.post(KEY, { slug: SLUG_ESSAI })).status, 200);
+  assert.equal(voisine.orders.size, 1);
+});
 
 test("an own offer is rejected before any order, private metadata, stock or operator", async () => {
   for (const opts of [{}, { digital: true }, { physical: true }]) {

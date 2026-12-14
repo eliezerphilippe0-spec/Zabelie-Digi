@@ -4,6 +4,7 @@ import { loadRoute } from "./helpers/route-harness";
 import { CLE_PANIER_VISITEUR, MAX_OFFRES_VISITEUR, lirePanierVisiteur, modifierPanierVisiteur, referencesVisiteur, reprendrePanierVisiteur } from "../lib/panier-visiteur";
 import { libellesPanierVisiteur } from "../lib/panier-visiteur-libelles";
 import { LANGS } from "../lib/i18n";
+import { recapitulatifPanier } from "../lib/panier-recapitulatif";
 
 const a = "44444444-4444-4444-4444-444444444444";
 const b = "55555555-5555-5555-5555-555555555555";
@@ -86,23 +87,50 @@ test("la lecture publique valide ses paramètres et ne retourne ni les données 
   const lectures: string[] = [];
   const { offresDuPanierVisiteur } = loadRoute("lib/panier-visiteur-serveur.ts", {
     "@/lib/panier-visiteur": { referencesVisiteur },
+    "@/lib/panier-recapitulatif": { recapitulatifPanier },
+    "@/lib/offre-essai": { estOffreEssai: () => false },
     "@/lib/products": {
       isSupabaseConfigured: () => true, CATALOGUE_PAGE_SIZE: 2,
       getPublishedProductsPage: async ({ productIds }: { productIds: string[] }) => {
         if (panne) throw new Error("indisponible");
         lectures.push(...productIds);
-        return { items: [{ id: a, title: "Livre", slug: "livre", priceHTG: 250, creator: "Atelier", autre: true }, { id: b }] };
+        return { items: [{ id: a, title: "Livre", slug: "livre", priceHTG: 250, creator: "Atelier", creatorId: "vendeur", autre: true }, { id: b }] };
       },
     },
   });
-  assert.equal(JSON.stringify(await offresDuPanierVisiteur(["/forgé"])), "[]");
+  assert.equal(JSON.stringify(await offresDuPanierVisiteur(["/forgé"])), JSON.stringify({
+    offres: [], recap: { nombre: 0, total: 0, vendeurs: [] },
+  }));
   assert.equal(lectures.length, 0);
-  assert.equal(JSON.stringify(await offresDuPanierVisiteur([a, a])), JSON.stringify([
-    { id: a, title: "Livre", slug: "livre", creator: "Atelier", priceHTG: 250 },
-  ]));
+  assert.equal(JSON.stringify(await offresDuPanierVisiteur([a, a])), JSON.stringify({
+    offres: [{ id: a, title: "Livre", slug: "livre", creator: "Atelier", priceHTG: 250 }],
+    recap: { nombre: 1, total: 250, vendeurs: [{ nom: "Atelier", nombre: 1, total: 250 }] },
+  }));
   assert.deepEqual(lectures, [a]);
   panne = true;
   assert.equal(await offresDuPanierVisiteur([a]), null);
+});
+
+test("le sous-total relit les prix et écarte les démonstrations et les offres retirées", async () => {
+  let prix = 390;
+  const { offresDuPanierVisiteur } = loadRoute("lib/panier-visiteur-serveur.ts", {
+    "@/lib/panier-visiteur": { referencesVisiteur },
+    "@/lib/panier-recapitulatif": { recapitulatifPanier },
+    "@/lib/offre-essai": { estOffreEssai: (slug: string) => slug === "demo" },
+    "@/lib/products": {
+      isSupabaseConfigured: () => true, CATALOGUE_PAGE_SIZE: 24,
+      getPublishedProductsPage: async () => ({ items: [
+        { id: a, title: "Livre", slug: "livre", priceHTG: prix, creator: "Atelier", creatorId: "vendeur" },
+        { id: b, title: "Essai", slug: "demo", priceHTG: 5, creator: "Atelier", creatorId: "vendeur" },
+      ] }),
+    },
+  });
+  for (prix of [390, 425]) {
+    const lecture = JSON.parse(JSON.stringify(await offresDuPanierVisiteur([a, b, c])));
+    assert.equal(lecture.recap.total, prix);
+    assert.equal(lecture.recap.nombre, 1);
+    assert.equal(lecture.offres.length, 2);
+  }
 });
 
 test("les consignes de reprise sont présentes dans les quatre langues", () => {

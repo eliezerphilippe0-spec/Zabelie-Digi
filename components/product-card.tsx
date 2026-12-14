@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ProductView } from "@/lib/products";
 import { pickByKind } from "@/lib/product-kind";
-import { coverUrlAt, COVER_WIDTHS } from "@/lib/product-image";
+import { coverUrlAt, COVER_WIDTHS, photosCarte } from "@/lib/product-image";
+import { EtatOffre } from "@/components/etat-offre";
 import { estSingulier, type Lang } from "@/lib/i18n";
 import { titreCarte } from "@/lib/home-sections";
 import { CardImage } from "@/components/card-image";
@@ -60,12 +61,14 @@ export function ProductCard({
   discovery = false,
   boutique = false,
   single = false,
+  priority = false,
   labels = FALLBACK_LABELS,
 }: {
   product: ProductView;
   discovery?: boolean;
   boutique?: boolean;
   single?: boolean;
+  priority?: boolean;
   labels?: ProductCardLabels;
 }) {
   const cover = coverUrlAt(product.coverUrl, COVER_WIDTHS.card);
@@ -100,7 +103,7 @@ export function ProductCard({
         : "group flex flex-col overflow-hidden rounded-card border border-line bg-surface transition active:scale-[0.97]"}
     >
       <div className={`relative aspect-square w-full overflow-hidden bg-line ${boutique ? "rounded-lg" : ""}`} data-card-media={cover ? "photo" : "empty"}>
-        {cover && <CardImage src={cover} alt={titre} size={COVER_WIDTHS.card} />}
+        {cover && <CardImage src={cover} srcSet={photosCarte(product.coverUrl)} priority={priority} alt={titre} size={COVER_WIDTHS.card} />}
         {!cover && labels.photoMissing && (
           <div className="flex h-full min-w-0 flex-col items-center justify-center gap-2 bg-ink-soft px-2 text-center text-xs text-mist">
             {type && <svg className={boutique ? "icone size-6" : "icone size-12"} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
@@ -125,6 +128,7 @@ export function ProductCard({
         {/* Prix en PLEIN : le seul chiffre qui décide de l'achat ne se lit
             jamais en petit gris (`components/prix.tsx`). */}
         <Prix montant={product.priceHTG} className="text-base" />
+        <EtatOffre lang={labels.lang} slug={product.slug} prix={product.priceHTG} />
         {boutique && avisOuVentes && <span className="text-sm text-mist">{avisOuVentes}</span>}
         {!boutique && <span className="truncate text-sm text-mist">
           {labels.by} {product.creator}

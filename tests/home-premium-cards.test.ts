@@ -71,8 +71,9 @@ test("C5 — fondu à l'arrivée : VISIBLE par défaut, masquée seulement si pa
   assert.match(img, /style=\{\{ opacity: masquee \? 0 : 1, transitionDuration: "var\(--motion-base\)" \}\}/);
 });
 
-test("C6 — l'image est différée et décodée hors du fil principal", () => {
-  assert.match(img, /loading="lazy"/);
+test("C6 — la première image est prioritaire, les autres sont différées et décodées hors du fil principal", () => {
+  assert.match(img, /loading=\{priority \? "eager" : "lazy"\}/);
+  assert.match(img, /fetchPriority=\{priority \? "high" : "auto"\}/);
   assert.match(img, /decoding="async"/);
 });
 

@@ -123,6 +123,24 @@ header[data-compact] .annonce { display: none; }
     scrollbar-width: none;
   }
 }
+/* La piste animée déplace aussi la cible de Tab. Remettre le lien focalisé
+   dans le flux, sans déplacer le reste de la page ni sauter au début. */
+.annonce-fenetre:has(.annonce-lien:focus-visible) .annonce-piste {
+  transform: none !important;
+  width: 100%;
+}
+.annonce-fenetre:has(.annonce-lien:focus-visible) .annonce-groupe {
+  min-width: 0;
+  width: 100%;
+  padding-inline: --spacing(2);
+}
+.annonce-fenetre:has(.annonce-lien:focus-visible) .annonce-item:not(:focus-within) {
+  position: absolute;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+.annonce-fenetre:has(.annonce-lien:focus-visible) .annonce-groupe[aria-hidden] { display: none; }
+.annonce-fenetre .annonce-item:has(.annonce-lien:focus-visible) { white-space: normal; }
 @keyframes annonce-defile {
   to { transform: translateX(-50%); }
 }

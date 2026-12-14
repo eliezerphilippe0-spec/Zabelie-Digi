@@ -1,7 +1,11 @@
 import { ImageResponse } from "next/og";
 import { getProductView } from "@/lib/products";
 import { formatHTG } from "@/lib/sample-data";
-import { pickByKind } from "@/lib/product-kind";
+import { kindLabelKey } from "@/lib/product-kind";
+import { estOffreEssai, libelleEssai } from "@/lib/offre-essai";
+import { paiementEnLigneProposable } from "@/lib/payment-availability";
+import { getLang } from "@/lib/i18n-server";
+import { t } from "@/lib/i18n";
 import { coverUrlAt, COVER_WIDTHS } from "@/lib/product-image";
 
 // Aperçu de partage (WhatsApp / Facebook / X) généré à la volée par produit.
@@ -103,26 +107,15 @@ export default async function Image({
 
   // Repli : produit introuvable OU base muette → carte de marque générique
   // (jamais d'image cassée, jamais de crawler qui abandonne).
+  const lang = await getLang();
+  const essai = estOffreEssai(slug);
   const title = product?.title ?? "Zabelie";
-  const creator = product?.creator ?? "Marketplace digitale haïtienne";
-  const price = product ? formatHTG(product.priceHTG) : null;
-  // Le badge annonçait « Produit digital » pour tout ce qui n'était pas un
-  // service — donc pour une pièce détachée, sur la carte que reçoit l'acheteur.
-  const kind = product
-    ? pickByKind(product.kind, {
-        file: "Produit digital",
-        service: "Service",
-        physical: "Produit physique",
-      })
-    : null;
-  // Zabelie ne livre pas : aucune promesse de délai sur un produit physique.
-  const reassurance = product
-    ? pickByKind(product.kind, {
-        file: "Paiement MonCash · Livraison instantanée",
-        service: "Paiement MonCash · Mise en relation",
-        physical: "Paiement MonCash",
-      })
-    : "Paiement MonCash";
+  const creator = product ? `${t(lang, "product.by")} ${product.creator}` : "zabelie.com";
+  const price = product && !essai ? formatHTG(product.priceHTG) : null;
+  const cle = product && kindLabelKey(product.kind, product.id);
+  const kind = cle ? t(lang, cle) : null;
+  const reassurance = product && !essai && product.priceHTG > 0 && !paiementEnLigneProposable()
+    ? t(lang, "availability.payment.closed") : null;
   const safeTitle = title.length > 90 ? title.slice(0, 88) + "…" : title;
   // Photo produit — récupérée ICI, avec un délai borné, et intégrée en data
   // URI plutôt que confiée au rendu.
@@ -132,7 +125,7 @@ export default async function Image({
   // ou échouer la génération de la carte — la surface où un échec coûte le
   // plus cher, puisque WhatsApp fige l'aperçu obtenu. Ici, si l'image n'est
   // pas là en 2 s, on rend la carte SANS elle : dégradée, jamais cassée.
-  const cover = await fetchCover(product?.coverUrl ?? null);
+  const cover = essai ? null : await fetchCover(product?.coverUrl ?? null);
 
   return new ImageResponse(
     (
@@ -197,7 +190,7 @@ export default async function Image({
             {safeTitle}
           </div>
           <div style={{ display: "flex", fontSize: 30, color: MUTED }}>
-            par {creator}
+            {creator}
           </div>
         </div>
 
@@ -215,11 +208,11 @@ export default async function Image({
             </div>
           ) : (
             <div style={{ display: "flex", fontSize: 34, color: TEXT }}>
-              Produits digitaux &amp; talents haïtiens
+              {essai ? libelleEssai[lang] : t(lang, "catalog.title")}
             </div>
           )}
           {reassurance && (
-            <div style={{ display: "flex", fontSize: 24, color: MUTED }}>
+            <div style={{ display: "flex", maxWidth: 310, fontSize: 22, color: MUTED }}>
               {reassurance}
             </div>
           )}
