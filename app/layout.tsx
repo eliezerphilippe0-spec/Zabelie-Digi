@@ -159,8 +159,8 @@ export default async function RootLayout({
             rien et ne se déclenche que sur `type=recovery`. */}
         <DocumentLanguage />
         <RecoveryCatcher />
-        {/* `app/loading.tsx` fait arriver le contenu après le squelette :
-            le navigateur a déjà renoncé au #fragment. On le rattrape. */}
+        {/* Certaines pages affichent un squelette avant la cible du fragment.
+            On reprend le saut si le navigateur l'a déjà abandonné. */}
         <AncreAuChargement />
         <ConnectivityNotice labels={(() => { const { disconnected, reconnect, offlineLink, resume } = marketplaceCopy(lang); return { disconnected, reconnect, offlineLink, resume }; })()}/>
         {children}

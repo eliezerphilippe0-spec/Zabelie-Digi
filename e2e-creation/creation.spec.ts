@@ -92,7 +92,7 @@ test("le projet d'un autre vendeur est introuvable", async ({ page, browser }) =
   const etranger = await (await browser.newContext()).newPage();
   await connecte(etranger, "other", "fr", url);
   // L'écran « introuvable », jamais le projet. Le statut HTTP reste 200 : le
-  // `app/loading.tsx` racine ouvre le streaming avant le `notFound()`. L'API,
+  // `app/tableau-de-bord/loading.tsx` ouvre le streaming avant le `notFound()`. L'API,
   // elle, rend 404 (tests/digital-authoring-api-projets.test.ts).
   await expect(etranger.getByRole("heading", { level: 1, name: "Cette page n'existe pas" })).toBeVisible();
   await expect(etranger.getByText("Mon guide privé")).toHaveCount(0);

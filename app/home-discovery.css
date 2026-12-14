@@ -297,3 +297,8 @@
   .home-locality .icone { display: none; }
   .home-locality select { padding-inline-start: --spacing(1); }
 }
+
+/* Sans scripts, garder les liens directs vers le catalogue et le guide. */
+@media (scripting: none) {
+  .home-intent, .home-locality { display: none; }
+}

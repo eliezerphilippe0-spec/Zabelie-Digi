@@ -7,8 +7,8 @@ import { BUYING_GUIDES } from "@/lib/buying-guides";
  * ⚠️ NÉ DE L'AUDIT PAGE PAR PAGE DU 2026-10-17 : `/produit/x`, `/boutik/x`,
  * `/createur/<uuid>` et `/guides/fr/x` inexistants répondaient HTTP 200, pour
  * tous les visiteurs, robots de Google et de WhatsApp compris. Les pages
- * appellent bien `notFound()`, mais `app/loading.tsx` ouvre une frontière
- * Suspense au-dessus d'elles : la réponse part en 200 avant qu'elles aient
+ * appelaient bien `notFound()`, mais un `loading.tsx` ouvrait une frontière
+ * Suspense au-dessus d'elles. La réponse partait en 200 avant qu'elles aient
  * tranché (« un notFound() tardif après le début du streaming rendrait HTTP
  * 200 », `proxy.ts`). Même remède que les domaines vendeurs (`resoudreDomaine`,
  * `lib/domaines.ts`) : décider AVANT tout rendu.
