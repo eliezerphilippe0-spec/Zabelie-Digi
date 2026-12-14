@@ -1,8 +1,8 @@
 import { SiteNav } from "@/components/site-nav";
 import { SkeletonBlock, SkeletonGrid, SkeletonPage } from "@/components/skeleton";
 
-/** Accueil en attente : la barre reste réelle, le hero et le premier rail
- *  prennent la forme du contenu. */
+/** Attente limitée au tableau de bord. À la racine, ce squelette masque
+ * aussi l'accueil jusqu'à l'exécution des scripts de React. */
 export default function Loading() {
   return (
     <SkeletonPage>

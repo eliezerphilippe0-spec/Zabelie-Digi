@@ -7,8 +7,7 @@ import { join } from "node:path";
  * LOT A DE L'AUDIT UX (2026-09-02) — accès et perception.
  *
  * Trois gardes sur ce qui COMMANDE, pas sur ce qui est produit :
- *   • un `loading.tsx` existe pour chaque surface d'atterrissage ET il rend
- *     le squelette partagé (un fichier vide passerait le premier test seul) ;
+ *   • les squelettes sont locaux. L'accueil doit se lire sans hydratation ;
  *   • la règle `:focus-visible` vit dans la couche base de `globals.css` ;
  *   • les boutons du chemin acheteur portent `min-h-11` DANS leur attribut
  *     className — pas quelque part dans le fichier.
@@ -17,22 +16,22 @@ import { join } from "node:path";
 const RACINE = join(import.meta.dirname, "..");
 const lire = (p: string) => readFileSync(join(RACINE, p), "utf8");
 
-const SURFACES = [
+const SQUELETTES_BLOQUANTS = [
   "app/loading.tsx",
   "app/catalogue/loading.tsx",
   "app/produit/[slug]/loading.tsx",
   "app/boutik/[slug]/loading.tsx",
 ];
 
-test("UA1 — chaque surface d'atterrissage a un loading.tsx qui rend le squelette partagé", () => {
-  for (const f of SURFACES) {
-    assert.ok(existsSync(join(RACINE, f)), `${f} manque : la page reste blanche pendant Supabase`);
-    const src = lire(f);
-    assert.match(src, /from "@\/components\/skeleton"/, `${f} n'importe pas le squelette partagé`);
-    assert.match(src, /<SkeletonPage>/, `${f} doit envelopper dans <SkeletonPage> (aria-busy)`);
-    const searchPending = f === "app/loading.tsx" || f === "app/catalogue/loading.tsx";
-    assert.match(src, searchPending ? /<SiteNav searchPending \/>/ : /<SiteNav \/>/, `${f} garde les liens de navigation ; la recherche attend ses filtres si le catalogue n’est pas encore rendu`);
+test("UA1 — le parcours public se lit sans scripts, le tableau de bord garde son squelette", () => {
+  for (const f of SQUELETTES_BLOQUANTS) {
+    assert.equal(existsSync(join(RACINE, f)), false,
+      `${f} masquerait le contenu sans JavaScript (parcours-physique-sans-js)`);
   }
+  const src = lire("app/tableau-de-bord/loading.tsx");
+  assert.match(src, /from "@\/components\/skeleton"/);
+  assert.match(src, /<SkeletonPage>/);
+  assert.match(src, /<SiteNav searchPending \/>/);
 });
 
 test("UA2 — le squelette annonce l'attente et se tait sous reduced-motion", () => {

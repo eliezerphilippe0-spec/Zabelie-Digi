@@ -18,6 +18,7 @@ import { SHOPPING_COPY } from "@/lib/shopping-ai-copy";
 import { marketplaceCopy } from "@/lib/marketplace-copy";
 import { guideHref } from "@/lib/buying-guides";
 import { getZonesActives } from "@/lib/zones";
+import { getMenuRayons } from "@/lib/taxonomy";
 import { destinationsAccueil } from "@/lib/home-destinations";
 import { chargerSelection, varierVendeurs } from "@/lib/home-sourcing";
 import "./home-discovery.css";
@@ -159,17 +160,21 @@ async function ventesFlashAccueil(products: ProductView[]): Promise<FlashVitrine
 }
 
 export default async function HomePage() {
-  const discovery = isSupabaseConfigured() && Boolean(await readSellerPricing(await pricingClient()));
-  const [catalogue, lang, ventesPayees, zones] = await Promise.all([
+  // L'accueil part en HTML complet. Charger en parallèle le menu que SiteNav
+  // relira dans le cache React de cette requête, le barème et les offres.
+  const langue = getLang();
+  const [catalogue, lang, ventesPayees, zones, discovery] = await Promise.all([
     // getPublishedProducts lève en cas d'erreur Supabase (BL-116) ; l'accueil
     // distingue une panne du catalogue réellement vide.
     getPublishedProducts().then(lot => chargerSelection(lot, vendeur => getPublishedProducts(undefined, vendeur))).catch(() => {
       console.warn("[accueil] catalogue indisponible");
       return null;
     }),
-    getLang(),
+    langue,
     produitsAvecVentePayee(),
     isSupabaseConfigured() ? getZonesActives().catch(() => []) : [],
+    isSupabaseConfigured() ? pricingClient().then(readSellerPricing).then(Boolean) : false,
+    langue.then(getMenuRayons),
   ]);
 
   const navigation = <HomeDestination zones={destinationsAccueil(zones, lang)}

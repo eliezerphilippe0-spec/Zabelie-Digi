@@ -5,7 +5,7 @@ import { useEffect } from "react";
 /**
  * ARRIVÉE SUR UNE ANCRE AU CHARGEMENT COMPLET (2026-10-19).
  *
- * `app/loading.tsx`, à la racine, fait passer chaque page par un squelette :
+ * Lorsqu'une route a un `loading.tsx`, elle passe par un squelette :
  * le vrai contenu arrive plus tard dans le flux, d'abord rangé dans un
  * `<div hidden>`, puis mis en place par React. Le navigateur cherche le
  * fragment trop tôt, et ne recommence pas. Mesuré à 360 px : un lien partagé

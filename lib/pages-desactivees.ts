@@ -4,7 +4,7 @@ import { studioEnabled } from "@/lib/creative/studio";
 /**
  * PAGES DERRIÈRE UN INTERRUPTEUR ÉTEINT — un VRAI 404, décidé par le proxy.
  *
- * `app/loading.tsx` fait streamer toutes les pages : un `notFound()` appelé
+ * Lorsqu'un squelette est envoyé en premier, un `notFound()` appelé
  * par la page arrive après l'envoi de l'en-tête et répond 200 avec « Cette page
  * n'existe pas » (soft 404 mesuré le 2026-10-29, docs/78). Les pages gardent
  * leur `notFound()` ; le proxy le rend vrai AVANT tout rendu, avec les mêmes
