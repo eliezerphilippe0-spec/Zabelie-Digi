@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
-import { LANG_COOKIE, isLang, type Lang } from "@/lib/i18n";
+import { useLangueErreur } from "@/components/use-langue-erreur";
 import { errLabels } from "@/lib/i18n-erreur";
 import { estEchecDeChargement, rechargerUneFois, stockageSession } from "@/lib/rechargement-chunk";
 
@@ -15,11 +15,7 @@ import { estEchecDeChargement, rechargerUneFois, stockageSession } from "@/lib/r
  * Mêmes libellés et même logique que `app/error.tsx`.
  */
 export default function RootError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  const [lang, setLang] = useState<Lang>("fr");
-  useEffect(() => {
-    const raw = document.cookie.split("; ").find((c) => c.startsWith(`${LANG_COOKIE}=`))?.split("=")[1];
-    if (isLang(raw)) setLang(raw);
-  }, []);
+  const lang = useLangueErreur();
   useEffect(() => {
     console.error("[zabelie] frontière d'erreur racine", error.digest ?? "", error);
   }, [error]);

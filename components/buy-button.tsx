@@ -354,7 +354,7 @@ export function BuyButton({
     if (destination.startsWith("/")) {
       router.push(destination);
     } else {
-      window.location.href = destination;
+      window.location.assign(destination);
     }
   }
 
@@ -408,7 +408,7 @@ export function BuyButton({
     }
     const destination = issue.data.redirectUrl;
     if (destination.startsWith("/")) router.push(destination);
-    else window.location.href = destination;
+    else window.location.assign(destination);
   }
 
   const [primary, ...others] = selected?.options ?? options;

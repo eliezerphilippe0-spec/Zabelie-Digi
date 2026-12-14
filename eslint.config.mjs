@@ -1,6 +1,28 @@
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
+// Next 16.4 ne remplace que le premier séparateur du chemin Windows dans
+// no-img-element. La règle ne reconnaît alors plus les routes Open Graph.
+// Lui fournir les deux chemins au même format, sans modifier le plugin partagé.
+function cheminsImages(configs) {
+  if (process.platform !== "win32") return configs;
+  const next = configs.find(c => c.plugins?.["@next/next"]).plugins["@next/next"];
+  const image = next.rules["no-img-element"];
+  const regle = {
+    ...image,
+    create(context) {
+      return image.create(Object.create(context, {
+        cwd: { value: context.cwd.replaceAll("\\", "/") },
+        filename: { value: context.filename.replaceAll("\\", "/") },
+      }));
+    },
+  };
+  const plugin = { ...next, rules: { ...next.rules, "no-img-element": regle } };
+  return configs.map(c => c.plugins?.["@next/next"] === next
+    ? { ...c, plugins: { ...c.plugins, "@next/next": plugin } }
+    : c);
+}
+
 /**
  * Configuration ESLint à plat (Next 16).
  *
@@ -9,19 +31,9 @@ import nextTs from "eslint-config-next/typescript";
  * échec de lint, alors qu'aucun lint ne tournait, ni ici ni en CI (audit du
  * 2026-09-02, constat #7). Un contrôle qui ne bloque rien est un vœu ; celui-ci
  * bloque le job `build`.
- *
- * ─── CE QUI EST EN `warn`, ET POURQUOI CE N'EST PAS UNE CAPITULATION ────────
- * Trois règles du compilateur React (`react-hooks/set-state-in-effect`,
- * `react-hooks/immutability`, `react-hooks/refs`) signalent 8 sites
- * PRÉEXISTANTS, tous dans du code d'hydratation (thème, langue, statut en
- * ligne, sondage) — exactement le code où une « correction » hâtive casse le
- * rendu serveur. Elles ne décrivent pas un défaut de comportement aujourd'hui.
- * Les passer en `warn` les garde VISIBLES à chaque `npm run lint` sans
- * bloquer la CI sur du code qui marche ; les passer en `off` les ferait
- * disparaître. Chantier à part : `useSyncExternalStore` là où c'est justifié.
  */
 const config = [
-  ...nextVitals,
+  ...cheminsImages(nextVitals),
   ...nextTs,
   {
     ignores: [".next/**", "node_modules/**", "public/sw.js", "supabase/**", "validation/**"],

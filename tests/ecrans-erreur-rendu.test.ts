@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import GlobalError from "../app/error";
+import { langueErreurClient } from "../components/use-langue-erreur";
+import { LANG_COOKIE, LANGS } from "../lib/i18n";
 import { ERR } from "../lib/i18n-erreur";
 
 /**
@@ -18,11 +20,8 @@ import { ERR } from "../lib/i18n-erreur";
  * ne survient, puis doublement coûteux le jour où il en survient une.
  *
  * CE QUE `renderToStaticMarkup` COUVRE, ET CE QU'IL NE COUVRE PAS
- * `useState` s'exécute, `useEffect` NON (React ne lance pas les effets au rendu
- * serveur). On vérifie donc l'état initial — celui que l'utilisateur voit en
- * premier, et le seul qui compte si le JavaScript n'arrive jamais, ce qui est
- * un cas ordinaire sur le terrain visé. La bascule de langue par cookie n'est
- * pas couverte ici : elle demande un navigateur.
+ * React lit la langue du serveur sans accéder au navigateur. Le test du
+ * cookie vérifie séparément la lecture utilisée après hydratation.
  *
  * `app/not-found.tsx` n'est pas testé de cette façon : c'est un composant
  * serveur asynchrone qui appelle `cookies()` de Next.js, indisponible hors
@@ -73,6 +72,15 @@ test("l'état initial affiche le FRANÇAIS (le cookie n'est lu qu'après hydrata
       "rendu client produirait un avertissement d'hydratation et un texte qui " +
       "change sous les yeux sur un appareil lent"
   );
+});
+
+test("les écrans d'erreur lisent la langue du cookie et tolèrent un accès bloqué", () => {
+  for (const lang of LANGS) {
+    assert.equal(langueErreurClient({ cookie: `autre=1; ${LANG_COOKIE}=${lang}; fin=1` }), lang);
+  }
+  assert.equal(langueErreurClient({ cookie: "" }), "fr");
+  assert.equal(langueErreurClient({ cookie: `${LANG_COOKIE}=inconnu` }), "fr");
+  assert.equal(langueErreurClient({ get cookie(): string { throw new Error("Accès refusé"); } }), "fr");
 });
 
 test("une sortie existe toujours — bouton réessayer ET lien accueil", () => {
