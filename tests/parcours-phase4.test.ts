@@ -39,7 +39,8 @@ test("P5 — fiche : un <main>, le prix sous le titre, la remise avant le bouton
   // Le lien d'évitement de l'en-tête menait nulle part (audit A20, Lighthouse).
   assert.equal((fiche.match(/<main id="main">/g) ?? []).length, 1);
   assert.ok(pos('<main id="main">') < pos('<section className="mx-auto grid max-w-6xl') && pos("</main>") < pos("<SiteFooter />"));
-  const titre = pos("<h1 className=\"mt-4\">");
+  const titre = fiche.search(/<h1\b[^>]*>\s*\{product\.title\}\s*<\/h1>/);
+  assert.ok(titre >= 0, "le titre du produit doit être le h1 de la fiche");
   const prix = pos("<Prix montant={flash ? flash.prixFlashHtg : product.priceHTG} />");
   const description = pos("{product.blurb}</p>");
   const acheter = pos('id="acheter"');

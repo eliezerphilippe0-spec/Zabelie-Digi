@@ -133,7 +133,9 @@ test("grouperParZone : le tri suit la langue (accents inclus), pas l'ordre des c
 
 test("fiche produit : le délai constaté ne se charge que pour un physique, et n'est montré que si la base a rendu une médiane", () => {
   const src = sansCommentairesTs(lire("app/produit/[slug]/page.tsx"));
-  assert.match(src, /pickByKind\(product\.kind, \{ file: false, service: false, physical: true \}\) && isSupabaseConfigured\(\)\s*\?\s*await delaiConstateVendeur\(product\.creatorId\)\s*:\s*null/);
+  assert.match(src, /const objet = isTrackedStockKind\(product\.kind\);/);
+  assert.match(src, /const client = isSupabaseConfigured\(\) \? createClient\(\) : null;/);
+  assert.match(src, /objet && client \? delaiConstateVendeur\(product\.creatorId\) : null,/);
   assert.match(src, /const delaiMontre = delaiAffichable\(delaiConstate\);/);
   assert.match(src, /const delaiTexte = delaiMontre !== null\s*\?/);
   assert.match(src, /\{delaiTexte !== null && delaiConstate && \([\s\S]{0,200}"product\.measured\.delay"/);

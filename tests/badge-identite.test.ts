@@ -31,7 +31,8 @@ test("B1 — fail-closed : sur erreur, aucun badge", () => {
 
 test("B2 — la fiche n'affiche le badge que pour SON vendeur approuvé", () => {
   const page = sansCommentairesTs(lire("app/produit/[slug]/page.tsx"));
-  assert.match(page, /const identiteVerifiee = product\.creatorId \? \(await identitesVerifiees\(\[product\.creatorId\]\)\)\.has\(product\.creatorId\) : false;/);
+  assert.match(page, /product\.creatorId \? identitesVerifiees\(\[product\.creatorId\]\) : null,/);
+  assert.match(page, /const identiteVerifiee = product\.creatorId \? identites\?\.has\(product\.creatorId\) === true : false;/);
   assert.match(page, /\{identiteVerifiee && \(\s*<BadgeIdentite label=\{t\(lang, "seller\.identite\.badge"\)\} aide=\{t\(lang, "seller\.identite\.aide"\)\} \/>/);
 });
 

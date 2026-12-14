@@ -27,6 +27,20 @@ export function photosCarte(url: string | null) {
   return [200, 320, 480, COVER_WIDTHS.card].map(w => `${coverUrlAt(url, w)} ${w}w`).join(", ");
 }
 
+/** Le navigateur doit sélectionner la même ressource lors du préchargement
+ * et dans la galerie, y compris quand la tablette passe à deux colonnes. */
+export function photoFiche(url: string | null) {
+  const src = coverUrlAt(url, COVER_WIDTHS.detail);
+  const candidats = photosCarte(url);
+  return {
+    src,
+    srcSet: candidats ? `${candidats}, ${src} ${COVER_WIDTHS.detail}w` : undefined,
+    sizes: candidats
+      ? "(min-width: 72rem) 536px, (min-width: 64rem) calc(50vw - 40px), (min-width: 48rem) calc(50vw - 32px), calc(100vw - 40px)"
+      : undefined,
+  };
+}
+
 /** Largeurs de rendu par surface — le plus petit qui reste net en 2×. */
 export const COVER_WIDTHS = {
   /** Carte de catalogue : bloc de 160 px de haut, grille jusqu'à 3 colonnes. */

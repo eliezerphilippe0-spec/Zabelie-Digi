@@ -1195,6 +1195,12 @@ const server = createServer((req, res) => {
     if (sellerPreparation && token.includes("-archive")) rows = [...rows,
       { ...PRODUCT, id: "cccccccc-0000-4000-8000-000000000384", slug: "service-retire", title: "Service retiré test", kind: "service", status: "archived", product_assets: [], delivery_days: 1, service_includes: ["Une séance"] }];
     if (BOUTIQUE_FIXTURE && (id === DIGITAL_ID || slug === "formation-studio-test")) return single([SHOP_PRODUCTS[1]]);
+    // Accès direct pour la fiche de démonstration, sans changer les listes de la boutique.
+    if (slug === "formation-en-ia-4fcvl") return single([{
+      ...PRODUCT, id: "bbbbbbbb-aaaa-4aaa-8aaa-aaaaaaaaa172", slug, kind: "service",
+      title: "formation en IA", description: "formation en ia", category: "Digital & services",
+      price_htg: 5, delivery_days: 0, seller: { display_name: "Bebeto" },
+    }]);
     if (id === DIGITAL_ID || slug === "formation-studio-test") return single([{ ...PRODUCT, id: DIGITAL_ID, slug: "formation-studio-test", title: "Formation studio", kind: "fichier", product_assets: [{ id: ASSET_ID }], seller_id: SELLER_ID }]);
     // Produit dédié aux pixels (0123) : son vendeur, et lui seul, a un pixel.
     if (slug === "pixel-test" || id === PIXEL_PRODUCT) return single([{ ...PRODUCT, id: PIXEL_PRODUCT, slug: "pixel-test", title: "Produit pixel", seller_id: PIXEL_SELLER }]);
