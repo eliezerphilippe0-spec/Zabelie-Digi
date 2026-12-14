@@ -81,11 +81,12 @@ export function SearchBox({
         }
       }}
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOuvert(false); }}>
-      <form action="/catalogue" aria-busy={pending} className="relative flex gap-2">
+      <form action="/catalogue" role={variant === "header" ? "search" : undefined} aria-busy={pending} className="relative flex gap-2">
         {Object.entries(filters).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
         <input
           disabled={pending}
           name="q"
+          enterKeyHint="search"
           value={saisie}
           onFocus={() => setOuvert(true)}
           onChange={(e) => { setSaisie(e.target.value); setOuvert(true); }}
@@ -94,7 +95,7 @@ export function SearchBox({
           aria-controls={visible ? groupeId : undefined}
           className={`min-h-11 min-w-0 flex-1 rounded-xl border px-4 text-base focus:border-accent ${
             variant === "header"
-              ? "border-transparent bg-surface text-cloud placeholder:text-mist pr-12"
+              ? "border-transparent bg-surface text-cloud placeholder:text-mist pr-14"
               : "border-line bg-ink/40"
           } ${compact ? "py-2" : "py-3"}`}
         />
@@ -104,7 +105,7 @@ export function SearchBox({
             aria-label={submitLabel}
             disabled={pending}
             title={submitLabel}
-            className="absolute right-0 top-0 inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-cloud transition hover:bg-brand/10 active:scale-[0.97]"
+            className="absolute right-0 inset-y-0 inline-flex min-h-11 min-w-11 w-12 items-center justify-center rounded-xl text-cloud active:scale-[0.97]"
           >
             <Icone taille={20}>
               <circle cx="11" cy="11" r="7" />

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icone } from "@/components/icone";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { IdeesPersonnelles } from "@/components/idees-personnelles";
@@ -16,6 +17,7 @@ import { getPublishedProducts, isSupabaseConfigured, type ProductView } from "@/
 import { readSellerPricing } from "@/lib/seller-pricing-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import "./decouvertes.css";
 
 export const dynamic = "force-dynamic";
 
@@ -52,27 +54,38 @@ export default async function Decouvertes({ searchParams }: { searchParams: Prom
     lang, kindFile: t(lang, "card.kind.file"), kindService: t(lang, "card.kind.service"),
     kindPhysical: t(lang, "card.kind.physical"), titleFallback: t(lang, "card.title.fallback"),
     by: t(lang, "product.by"), sales: t(lang, "product.sales"), salesOne: t(lang, "product.sales.one"),
-    photoMissing: t(lang, "home.photo.missing"),
+    photoMissing: t(lang, "home.photo.missing"), detail: t(lang, "creator.offer.open"),
   };
   function grille(liste: ProductView[], titre: string) {
-    return <section className="mt-6"><h2 className="titre-section">{titre}</h2>
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        {liste.slice(0, 12).map(p => <ProductCard key={p.id} product={p} discovery={discovery} labels={labels} />)}
-      </div></section>;
+    return (
+      <section className="mt-5 min-w-0 sm:mt-7">
+        <h2 className="titre-section">{titre}</h2>
+        <div className="decouvertes-grille mt-3 grid grid-cols-2 gap-3 sm:mt-4 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+          {liste.slice(0, 12).map(p => (
+            <ProductCard key={p.id} product={p} discovery={discovery} labels={labels} single={liste.length === 1} />
+          ))}
+        </div>
+      </section>
+    );
   }
   return <div className="bg-grain min-h-dvh">
     <SiteNav offres={offres} />
-    <main id="main" className="mx-auto max-w-6xl px-5 py-7 sm:py-10">
+    <main id="main" className="mx-auto max-w-6xl px-5 pt-4 pb-10 sm:pt-8 sm:pb-16">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1>{c.title}</h1>
-        <Link prefetch={false} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline" href="/alertes-achat">
-          {libellesAlertes(lang).titre}<span aria-hidden="true">↗</span>
+        <Link prefetch={false} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline-offset-4 hover:underline" href="/alertes-achat">
+          <Icone><path d="M18 10a6 6 0 0 0-12 0c0 3-1 5-2 6v1h16v-1c-1-1-2-3-2-6ZM10 20a2.5 2.5 0 0 0 4 0M12 4V2" /></Icone>
+          {libellesAlertes(lang).titre}
         </Link>
       </div>
-      <nav aria-label={c.title} className="mt-4 flex flex-wrap gap-2 border-b border-line pb-3">
-        {onglets.map(o => <Link key={o} prefetch={false} aria-current={vue === o ? "page" : undefined}
-          href={o === "personnel" ? "/decouvertes" : "/decouvertes?vue=" + o}
-          className={`bouton bouton-compact ${vue === o ? "bouton-primaire" : "bouton-secondaire"}`}>{titres[o]}</Link>)}
+      <nav aria-label={c.title} className="decouvertes-onglets mt-1 flex justify-between gap-2 border-b border-line sm:mt-3 sm:justify-start sm:gap-8">
+        {onglets.map(o => (
+          <Link key={o} prefetch={false} aria-current={vue === o ? "page" : undefined}
+            href={o === "personnel" ? "/decouvertes" : "/decouvertes?vue=" + o}
+            className="inline-flex min-h-11 min-w-11 items-center justify-center text-center text-sm text-balance">
+            {titres[o]}
+          </Link>
+        ))}
       </nav>
       {!produits.length ? <p role="status" className="mt-6">{indisponible ? c.fail : c.empty}</p> : <>
         {vue === "personnel" && <IdeesPersonnelles offres={offres} texte={c}>{grille(produits, c.fresh)}</IdeesPersonnelles>}
@@ -86,7 +99,10 @@ export default async function Decouvertes({ searchParams }: { searchParams: Prom
         {vue === "promos" && (flash.length ? <VentesFlash lang={lang} offres={flash} produits={produits} discovery={discovery} /> :
           <><p className="mt-5 max-w-2xl text-mist">{c.noPromo}</p>{grille(produits, c.fresh)}</>)}
       </>}
-      <Link href="/catalogue" className="bouton bouton-secondaire mt-6">{c.open}</Link>
+      <Link href="/catalogue" className="bouton bouton-secondaire mt-6 w-full sm:mt-8 sm:w-auto">
+        {c.open}
+        <Icone taille={16}><path d="M4 12h16m-6-6 6 6-6 6" /></Icone>
+      </Link>
     </main>
     <SiteFooter />
   </div>;

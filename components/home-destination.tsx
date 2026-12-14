@@ -7,8 +7,8 @@ import type { HomeCopy } from "@/lib/home-copy";
 import { Icone } from "@/components/icone";
 
 /** Le lien change, jamais le cookie de localisation. Aucune coordonnée d'un proche ici. */
-export function HomeDestination({ zones, labels, catalogue, guide }: {
-  zones: Departement[]; labels: HomeCopy; catalogue: string; guide: string;
+export function HomeDestination({ zones, labels, catalogue, guide, commune }: {
+  zones: Departement[]; labels: HomeCopy; catalogue: string; guide: string; commune: string;
 }) {
   const [proche, setProche] = useState(false);
   const [choix, setChoix] = useState("");
@@ -33,7 +33,7 @@ export function HomeDestination({ zones, labels, catalogue, guide }: {
             <Icone taille={16}><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></Icone>
             <span className="sr-only">{labels.choose}</span>
             <select className="champ" id={selectId} value={destination?.href ?? ""} onChange={e => setChoix(e.target.value)}>
-              <option value="">{labels.choose}</option>
+              <option value="">{commune}</option>
               {zones.map(dep => (
                 <optgroup label={dep.label} key={dep.href}>
                   <option value={dep.href}>{dep.label} · {labels.all}</option>
@@ -49,7 +49,7 @@ export function HomeDestination({ zones, labels, catalogue, guide }: {
           <span aria-hidden="true">→</span>
         </Link>
       </div>
-      {proche && <div className="mt-2 text-sm leading-relaxed">
+      {proche && <div className="home-guide text-sm leading-relaxed">
         <p>{labels.hint}</p>
         <Link className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" href={guide}>{labels.guide}</Link>
       </div>}

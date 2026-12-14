@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { DepartmentIcon } from "@/components/department-icons";
+import { Icone } from "@/components/icone";
 import { rayonsDuMenu, type RayonMenu } from "@/lib/taxonomy";
 
 /** Les univers restent accessibles même vides. Les catégories détaillées
@@ -22,14 +23,19 @@ export function CategoryChips({ rayons, labels, links, activeHref }: {
   const pleins = rayonsDuMenu(rayons);
   const desVides = rayons.some((r) => r.vide);
   const style = (href: string) => `inline-flex min-h-11 items-center gap-1.5 border-b-2 px-3 text-sm text-on-chrome active:scale-[0.97] ${activeHref === href ? "border-on-chrome font-semibold" : "border-transparent font-medium hover:border-on-chrome/60"}`;
-  return <nav aria-label={labels.nav} className="header-fold menu-rubriques -mx-3 overflow-x-auto px-3 pb-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+  return <nav aria-label={labels.nav} className="header-fold menu-rubriques -mx-3 overflow-x-auto px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
     <ul className="flex items-center gap-2 whitespace-nowrap">
-      <li><Link href="/catalogue" aria-current={activeHref === "/catalogue" ? "page" : undefined} className={style("/catalogue")}>{labels.all}</Link></li>
+      <li>
+        <Link href="/catalogue" aria-current={activeHref === "/catalogue" ? "page" : undefined} className={style("/catalogue")}>
+          <Icone taille={16}><path d="M3 5h18M3 12h18M3 19h18" /></Icone>
+          {labels.all}
+        </Link>
+      </li>
       {links.map((link) => <li key={link.href}><Link href={link.href} aria-current={activeHref === link.href ? "page" : undefined} className={style(link.href)}>{link.label}{link.note && <span className="border-l border-on-chrome/25 pl-1.5 text-xs">{link.note}</span>}</Link></li>)}
       {pleins.map((r) => (
         <li key={r.slug}><Link href={r.href} className={style(r.href)}><DepartmentIcon slug={r.slug} taille={16} className="stroke-on-chrome" />{r.label}</Link></li>
       ))}
-      {desVides && (<li className="pl-1 text-xs text-on-chrome">{labels.more}</li>)}
+      {desVides && (<li className="pl-1 text-xs text-on-chrome/75">{labels.more}</li>)}
     </ul>
   </nav>;
 }

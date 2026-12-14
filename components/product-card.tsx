@@ -6,6 +6,7 @@ import { estSingulier, type Lang } from "@/lib/i18n";
 import { titreCarte } from "@/lib/home-sections";
 import { CardImage } from "@/components/card-image";
 import { Prix } from "@/components/prix";
+import { Icone } from "@/components/icone";
 
 export type ProductCardLabels = {
   kindFile: string;
@@ -50,11 +51,9 @@ const FALLBACK_LABELS: ProductCardLabels = {
  * (`tests/pluriel` P4). Deux étiquettes au plus, jamais orange (`.etiquette`,
  * V-26) ; « Vendeur vérifié » et « Livraison locale » n'y figurent pas.
  *
- * La ligne « Gade pwodwi a » ne vit plus que sur la carte de boutique, en
- * liste : sur la grille, elle répétait l'action de la carte entière et
- * ajoutait une rangée de texte en 12 px (audit Phase 0, pastille 9). Le dégradé de repli des produits sans photo est
- * remplacé par un aplat neutre : la marchandise, c'est l'image ; sans image,
- * un décor mentirait.
+ * Sur les petites cartes, les deux étiquettes peuvent passer à la ligne
+ * ensemble, sans jamais couvrir la photo ni se chevaucher. Une offre seule
+ * a la place pour le résumé et le lien de détail, comme en boutique.
  */
 export function ProductCard({
   product,
@@ -71,64 +70,67 @@ export function ProductCard({
 }) {
   const cover = coverUrlAt(product.coverUrl, COVER_WIDTHS.card);
   const titre = titreCarte(product.title, labels.titleFallback ?? "Produit", undefined, product.slug);
+  const resume = product.blurb?.trim();
+  const distinct = resume && resume.toLowerCase() !== titre.trim().toLowerCase();
 
   // Type inconnu : aucun badge, plutôt qu'un badge « Fichier » sur une pièce
   // détachée (l'ancien `else` promettait un téléchargement).
-  const kindLabel = pickByKind(
+  const type = pickByKind(
     product.kind,
-    { file: labels.kindFile, service: labels.kindService, physical: labels.kindPhysical },
+    {
+      file: { label: labels.kindFile, dessin: "M12 6h16l8 8v28H12z M28 6v9h8 M18 24h12 M18 31h8" },
+      service: { label: labels.kindService, dessin: "M6 9h27v20H18l-8 6v-6H6z M33 17h9v23l-7-5H24v-6 M13 17h13 M13 22h7" },
+      physical: { label: labels.kindPhysical, dessin: "M12 16h24l3 25H9l3-25Z M18 17v-5a6 6 0 0 1 12 0v5" },
+    },
     product.id
   );
+  const avisOuVentes = product.ratingAvg !== null
+    ? `★ ${product.ratingAvg} (${product.ratingCount})`
+    : product.sales > 0
+      ? `${product.sales} ${estSingulier(labels.lang, product.sales) ? labels.salesOne : labels.sales}`
+      : null;
 
   return (
     <Link
       href={discovery ? `/decouvrir/${product.slug}` : `/produit/${product.slug}`}
       prefetch={discovery ? false : undefined}
+      data-product-card={boutique ? "shop" : single ? "single" : "grid"}
       className={boutique
         ? "group grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-4 rounded-card border border-line bg-surface p-4 transition hover:border-accent active:scale-[0.99] sm:grid-cols-[8rem_minmax(0,1fr)]"
         : "group flex flex-col overflow-hidden rounded-card border border-line bg-surface transition active:scale-[0.97]"}
     >
-      <div className={`relative aspect-square w-full overflow-hidden bg-line ${boutique ? "rounded-lg" : ""}`}>
+      <div className={`relative aspect-square w-full overflow-hidden bg-line ${boutique ? "rounded-lg" : ""}`} data-card-media={cover ? "photo" : "empty"}>
         {cover && <CardImage src={cover} alt={titre} size={COVER_WIDTHS.card} />}
         {!cover && labels.photoMissing && (
-          <div className={boutique ? "flex h-full flex-col items-center justify-center gap-2 px-1 text-center text-xs text-mist" : "home-photo-empty"}>
-            <svg className={boutique ? "icone h-6 w-6" : "icone"} viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M12 16h24l3 25H9l3-25Z" /><path d="M18 17v-5a6 6 0 0 1 12 0v5" /></svg>
+          <div className="flex h-full min-w-0 flex-col items-center justify-center gap-2 bg-ink-soft px-2 text-center text-xs text-mist">
+            {type && <svg className={boutique ? "icone size-6" : "icone size-12"} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+              <path d={type.dessin} />
+            </svg>}
+            {!boutique && product.category && <span className="max-w-full truncate text-sm font-semibold text-cloud">{product.category}</span>}
             <span>{labels.photoMissing}</span>
           </div>
         )}
-        {!boutique && kindLabel && (
-          <span className="etiquette etiquette-image absolute left-2 top-2">
-            {kindLabel}
-          </span>
-        )}
-        {!boutique && (product.ratingAvg !== null || product.sales > 0) && (
-          <span className="etiquette etiquette-image absolute right-2 top-2">
-            {product.ratingAvg !== null
-              ? `★ ${product.ratingAvg} (${product.ratingCount})`
-              : `${product.sales} ${
-                  estSingulier(labels.lang, product.sales)
-                    ? labels.salesOne
-                    : labels.sales
-                }`}
-          </span>
-        )}
       </div>
 
-      <div className={boutique ? "flex min-w-0 flex-col gap-2" : "flex flex-1 flex-col gap-1 p-2.5"}>
-        {boutique && kindLabel && <span className="text-xs text-mist">{kindLabel}</span>}
+      <div data-card-copy="" className={boutique ? "flex min-w-0 flex-col gap-2" : "flex min-w-0 flex-1 flex-col gap-1.5 p-3 sm:p-4"}>
+        {boutique && type && <span className="text-xs text-mist">{type.label}</span>}
+        {!boutique && (type || avisOuVentes) && (
+          <div data-card-tags="" className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {type && <span className="etiquette etiquette-neutre border-0 bg-ink-soft">{type.label}</span>}
+            {avisOuVentes && <span className="etiquette etiquette-neutre border-0 bg-transparent px-0 text-mist">{avisOuVentes}</span>}
+          </div>
+        )}
         <h3 className={`line-clamp-2 break-words leading-snug text-cloud ${boutique ? "text-base font-semibold" : "text-sm font-normal"}`}>{titre}</h3>
-        {boutique && product.blurb && <p className="line-clamp-2 break-words text-sm leading-relaxed text-mist">{product.blurb}</p>}
+        {(boutique || (single && distinct)) && resume && <p className="line-clamp-2 break-words text-sm leading-relaxed text-mist">{resume}</p>}
         {/* Prix en PLEIN : le seul chiffre qui décide de l'achat ne se lit
             jamais en petit gris (`components/prix.tsx`). */}
         <Prix montant={product.priceHTG} className="text-base" />
-        {boutique && (product.ratingAvg !== null || product.sales > 0) && <span className="text-sm text-mist">
-          {product.ratingAvg !== null ? `★ ${product.ratingAvg} (${product.ratingCount})` : `${product.sales} ${estSingulier(labels.lang, product.sales) ? labels.salesOne : labels.sales}`}
-        </span>}
+        {boutique && avisOuVentes && <span className="text-sm text-mist">{avisOuVentes}</span>}
         {!boutique && <span className="truncate text-sm text-mist">
           {labels.by} {product.creator}
         </span>}
-        {single && labels.detail && <span className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-cloud underline underline-offset-4">
-          {labels.detail}<span aria-hidden="true">↗</span>
+        {single && labels.detail && <span data-card-detail="" className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-cloud underline underline-offset-4">
+          {labels.detail}<Icone taille={16}><path d="M5 19 19 5M6 5h13v13" /></Icone>
         </span>}
         {boutique && labels.detail && <span className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-cloud">{labels.detail}<span aria-hidden="true">↗</span></span>}
       </div>

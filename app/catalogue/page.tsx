@@ -43,6 +43,7 @@ import { t, tn } from "@/lib/i18n";
 import { MessageErreur } from "@/components/message-erreur";
 import { EtatVide } from "@/components/etat-vide";
 import { Icone } from "@/components/icone";
+import "./catalogue.css";
 
 export const dynamic = "force-dynamic";
 
@@ -216,6 +217,7 @@ export default async function CataloguePage({
   const cardLabels = {
     titleFallback: t(lang, "card.title.fallback"),
     photoMissing: t(lang, "home.photo.missing"),
+    detail: t(lang, "creator.offer.open"),
     kindFile: t(lang, "card.kind.file"),
     kindService: t(lang, "card.kind.service"),
     kindPhysical: t(lang, "card.kind.physical"),
@@ -265,11 +267,11 @@ export default async function CataloguePage({
           <span aria-hidden="true">/</span>
           {selection ? <><Link href="/catalogue" className="-mx-1.5 inline-flex min-h-11 items-center -my-3 px-1.5 underline underline-offset-4">{t(lang, "catalog.title")}</Link><span aria-hidden="true">/</span><span aria-current="page">{t(lang, selection.title)}</span></> : <span aria-current="page">{t(lang, "catalog.title")}</span>}
         </nav>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <h1>{selection ? t(lang, selection.title) : t(lang, "catalog.title")}</h1>
-          <p className="text-sm text-mist">
+          <p className="text-sm whitespace-nowrap text-mist tabular-nums">
             {totalExact ? total : `≥ ${total}`} {tn(lang, total, "catalog.results.one", "catalog.results")}
-            {q && <span className="sr-only"> {t(lang, "catalog.for")} « {q} »</span>}.
+            {q && <span className="sr-only"> {t(lang, "catalog.for")} « {q} »</span>}
           </p>
         </div>
         {universe === "services" && (
@@ -288,58 +290,27 @@ export default async function CataloguePage({
             produit dans le premier écran d'un catalogue. Sous `sm`, chaque rangée
             défile à l'horizontale (même écriture que les onglets de `/vendre`) ;
             au-delà, elle s'enroule comme avant. Rien n'est retiré ni réordonné. */}
-        <nav aria-label={t(lang, "universe.nav")} className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:mt-6 sm:flex-wrap sm:px-0">
-          <Link href={catalogueHref(filters, { univers: null })} aria-current={!universe ? "page" : undefined} className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm ${!universe ? "border-cloud bg-cloud text-ink" : "border-line text-mist hover:border-accent"}`}>{t(lang, "nav.catalog")}</Link>
-          {(Object.keys(CATALOGUE_UNIVERSES) as (keyof typeof CATALOGUE_UNIVERSES)[]).map((key) => <Link key={key} href={catalogueHref(filters, { univers: key })} aria-current={universe === key ? "page" : undefined} className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm ${universe === key ? "border-cloud bg-cloud text-ink" : "border-line text-mist hover:border-accent"}`}>{t(lang, CATALOGUE_UNIVERSES[key].title)}</Link>)}
-        </nav>
-        {actifs.some(Boolean) && (
-          <ul className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-            {actifs.map((filtre) => filtre && (
-              <li key={filtre.href}>
-                <Link href={filtre.href} className="bouton bouton-secondaire bouton-compact">
-                  <span className="sr-only">{libelles.retirer} </span>
-                  <span className="max-w-48 truncate">{filtre.label}</span>
-                  <span aria-hidden="true">×</span>
-                </Link>
-              </li>
+        <div className="catalogue-commandes">
+          <nav aria-label={t(lang, "universe.nav")} className="catalogue-univers flex gap-4 overflow-x-auto sm:flex-wrap sm:gap-7">
+            <Link href={catalogueHref(filters, { univers: null })} aria-current={!universe ? "page" : undefined}
+              className="inline-flex min-h-11 shrink-0 items-center rounded-full text-sm">
+              {t(lang, "nav.catalog")}
+            </Link>
+            {(Object.keys(CATALOGUE_UNIVERSES) as (keyof typeof CATALOGUE_UNIVERSES)[]).map((key) => (
+              <Link key={key} href={catalogueHref(filters, { univers: key })} aria-current={universe === key ? "page" : undefined}
+                className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full text-sm">
+                <span className="sm:hidden">{t(lang, key === "objets" ? "universe.physical.short" : key === "numerique" ? "universe.digital.short" : "universe.services")}</span>
+                <span className="hidden sm:inline">{t(lang, CATALOGUE_UNIVERSES[key].title)}</span>
+              </Link>
             ))}
-          </ul>
-        )}
+          </nav>
 
-        {/* ── CE QUE L'ÉTOILE VEUT DIRE ICI ───────────────────────────────
-            Ajouté le 2026-08-27, après avoir regardé ce que font trois
-            grandes places de marché.
-
-            Les trois exposent le COMPORTEMENT du vendeur, jamais son
-            identité : médailles sur les commandes honorées, note de service
-            sur plusieurs critères, badge d'achat vérifié qui exige que l'avis
-            vienne du compte qui a payé. Le KYC y est une condition d'ENTRÉE,
-            pas un badge — et un badge d'identité ne dit rien à l'acheteur sur
-            ce qui va lui arriver.
-
-            Zabelie tient déjà l'avis d'achat vérifié, en plus strict et EN
-            BASE : `0008` pose `order_id not null unique` — un avis exige une
-            commande PAYÉE, un seul par commande. Ce n'est pas une politique de
-            modération, c'est une contrainte Postgres.
-
-            Ce qui manquait n'était donc pas la garantie, c'était de la DIRE :
-            dans le catalogue, une note s'affichait comme une étoile ordinaire.
-
-            ⚠️ ET LA LIGNE NE S'AFFICHE QUE S'IL Y A UNE ÉTOILE À EXPLIQUER.
-            Expliquer un symbole absent de l'écran, c'est le motif « un filet
-            sur un chemin impraticable » de CLAUDE.md, transposé à une phrase :
-            elle rendrait toujours quelque chose, et n'informerait personne. */}
-        {products.some((p) => p.ratingAvg !== null) && (
-          <p className="mt-1 flex items-start gap-1.5 text-xs text-mist">
-            <Icone taille={16} className="stroke-success">
-              <path d="M5 12l4.5 4.5L19 7" />
-            </Icone>
-            {t(lang, "catalog.reviews.proof")}
-          </p>
-        )}
-
-        <details className="catalogue-filter-panel max-sm:mt-2!" open={priceRangeInvalid || Boolean(zoneId)}>
-        <summary>{t(lang, "catalog.filters")}<span aria-hidden="true">+</span></summary>
+        <details className="catalogue-filter-panel" open={priceRangeInvalid || Boolean(zoneId)}>
+          <summary>
+            <Icone><path d="M3 7h3m5 0h10M3 17h10m5 0h3" /><circle cx="8.5" cy="7" r="2.5" /><circle cx="15.5" cy="17" r="2.5" /></Icone>
+            {t(lang, "catalog.filters")}
+            <Icone taille={16}><path d="m6 9 6 6 6-6" /></Icone>
+          </summary>
         <form id="filtres-catalogue" action="/catalogue" className="grid scroll-mt-32 grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap" aria-label={t(lang, "catalog.filters")}>
           {Object.entries(searchContext).filter(([key]) => !["min", "max", "tri"].includes(key)).map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}
           {q && <input type="hidden" name="q" value={q} />}
@@ -458,20 +429,35 @@ export default async function CataloguePage({
         ) : null}
 
         </details>
+        </div>
+
+        {actifs.some(Boolean) && (
+          <ul className="catalogue-actifs -mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+            {actifs.map((filtre) => filtre && (
+              <li key={filtre.href} className="shrink-0">
+                <Link href={filtre.href} className="bouton bouton-secondaire bouton-compact">
+                  <span className="sr-only">{libelles.retirer} </span>
+                  <span className="max-w-48 truncate">{filtre.label}</span>
+                  <Icone taille={16}><path d="m6 6 12 12M6 18 18 6" /></Icone>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {/* Filtres catégories — masqués tant qu'il n'y a rien à filtrer :
             une seule puce « Tout » n'est pas un filtre, c'est du décor. */}
         {(categories.length > 1 || (categories.length > 0 && activeCat !== "Tout")) && (
-        <div className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:mt-4 sm:flex-wrap sm:px-0">
+        <div className="catalogue-rayons -mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:mt-4 sm:flex-wrap sm:px-0">
           {CATEGORIES.map((c) => (
             <Link
               key={c}
               href={catHref(c)}
               aria-current={c === activeCat ? "page" : undefined}
-              className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-4 py-1.5 text-sm transition ${
+              className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-4 py-1.5 text-sm ${
                 c === activeCat
-                  ? "border-transparent bg-cloud text-ink"
-                  : "border-line text-mist hover:border-accent/50 hover:text-cloud"
+                  ? "border-cloud bg-cloud font-semibold text-ink"
+                  : "border-line bg-surface text-mist hover:border-contour hover:text-cloud"
               }`}
             >
               {c === "Tout" ? t(lang, "home.all") : c}
@@ -484,7 +470,7 @@ export default async function CataloguePage({
             s'il y a de quoi choisir — un seul rayon n'est pas une navigation,
             et zéro rayon ne doit rien afficher du tout (V-13). */}
         {facettes.length > 1 && (
-          <div className="-mx-5 mt-2 flex gap-2 overflow-x-auto border-t border-line px-5 pt-2 sm:mx-0 sm:flex-wrap sm:px-0">
+          <div className="catalogue-rayons -mx-5 mt-2 flex gap-2 overflow-x-auto border-t border-line px-5 pt-2 sm:mx-0 sm:flex-wrap sm:px-0">
             <Link
               href={sousHref(null)}
               aria-current={!sous ? "page" : undefined}
@@ -504,12 +490,44 @@ export default async function CataloguePage({
                 }`}
               >
                 {f.label}{" "}
-                <span className={f.slug === sous ? "text-ink/60" : "text-mist"}>
+                <span className="tabular-nums">
                   {f.count}
                 </span>
               </Link>
             ))}
           </div>
+        )}
+
+        {/* ── CE QUE L'ÉTOILE VEUT DIRE ICI ───────────────────────────────
+            Ajouté le 2026-08-27, après avoir regardé ce que font trois
+            grandes places de marché.
+
+            Les trois exposent le COMPORTEMENT du vendeur, jamais son
+            identité : médailles sur les commandes honorées, note de service
+            sur plusieurs critères, badge d'achat vérifié qui exige que l'avis
+            vienne du compte qui a payé. Le KYC y est une condition d'ENTRÉE,
+            pas un badge — et un badge d'identité ne dit rien à l'acheteur sur
+            ce qui va lui arriver.
+
+            Zabelie tient déjà l'avis d'achat vérifié, en plus strict et EN
+            BASE : `0008` pose `order_id not null unique` — un avis exige une
+            commande PAYÉE, un seul par commande. Ce n'est pas une politique de
+            modération, c'est une contrainte Postgres.
+
+            Ce qui manquait n'était donc pas la garantie, c'était de la DIRE :
+            dans le catalogue, une note s'affichait comme une étoile ordinaire.
+
+            ⚠️ ET LA LIGNE NE S'AFFICHE QUE S'IL Y A UNE ÉTOILE À EXPLIQUER.
+            Expliquer un symbole absent de l'écran, c'est le motif « un filet
+            sur un chemin impraticable » de CLAUDE.md, transposé à une phrase :
+            elle rendrait toujours quelque chose, et n'informerait personne. */}
+        {products.some((p) => p.ratingAvg !== null) && (
+          <p className="mt-1 flex items-start gap-1.5 text-xs text-mist">
+            <Icone taille={16} className="stroke-success">
+              <path d="M5 12l4.5 4.5L19 7" />
+            </Icone>
+            {t(lang, "catalog.reviews.proof")}
+          </p>
         )}
       </section>
 
@@ -651,10 +669,10 @@ export default async function CataloguePage({
                 l'autre (tests/catalogue-exacts-approchants.test.ts). */}
             {products.length > 0 && (
             <>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 catalogue-grille">
               {products.map((p) => (
-                <div key={p.slug} className="flex min-w-0 flex-col [&>a]:flex-1">
-                  <ProductCard discovery={discovery} product={p} labels={cardLabels} />
+                <div key={p.slug} className="flex min-w-0 flex-col only:col-span-full [&>a]:flex-1">
+                  <ProductCard discovery={discovery} product={p} labels={cardLabels} single={products.length === 1} />
                   {comparer && <ChoixComparaison id={p.id} />}
                 </div>
               ))}
@@ -699,10 +717,10 @@ export default async function CataloguePage({
                 <p className="mb-4 rounded-xl border border-line bg-surface/40 px-4 py-3 text-sm text-mist">
                   {t(lang, products.length === 0 ? "catalog.fuzzy" : "catalog.fuzzy.more")}
                 </p>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 catalogue-grille">
                   {approchants.map((p) => (
-                    <div key={p.slug} className="flex min-w-0 flex-col [&>a]:flex-1">
-                      <ProductCard discovery={discovery} product={p} labels={cardLabels} />
+                    <div key={p.slug} className="flex min-w-0 flex-col only:col-span-full [&>a]:flex-1">
+                      <ProductCard discovery={discovery} product={p} labels={cardLabels} single={approchants.length === 1} />
                       {comparer && <ChoixComparaison id={p.id} />}
                     </div>
                   ))}

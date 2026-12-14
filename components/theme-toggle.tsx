@@ -60,7 +60,6 @@ export function ThemeToggle({ label, labels }: {
         className="inline-flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center gap-2 rounded-xl text-on-chrome transition hover:bg-on-chrome/10 lg:px-2 [&::-webkit-details-marker]:hidden"
       >
         <AppearanceIcon preference={preference} />
-        <span className="hidden text-sm font-semibold lg:inline">{label}</span>
       </summary>
       <div role="group" aria-label={label} className="header-menu-panel absolute right-0 top-full z-(--z-header) mt-2 w-48 rounded-xl border border-line bg-surface p-2 text-cloud shadow-lg">
         {THEME_PREFERENCES.map((mode) => (

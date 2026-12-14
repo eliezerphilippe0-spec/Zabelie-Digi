@@ -22,7 +22,8 @@ import { destinationsAccueil } from "@/lib/home-destinations";
 import { chargerSelection, varierVendeurs } from "@/lib/home-sourcing";
 import "./home-discovery.css";
 import "./home-vivant.css";
-import { HomeChantier, HomeVitrine } from "@/components/home-vivant";
+import { HomeChantier, HomeLittoral, HomeVitrine } from "@/components/home-vivant";
+import { Icone } from "@/components/icone";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { ProductCard } from "@/components/product-card";
@@ -53,8 +54,8 @@ export async function generateMetadata() {
 
 /**
  * PHOTO DE LA BANNIÈRE — fournie par le porteur, jamais générée (brief §8.8).
- * Tant qu'aucun fichier n'est posé à ce chemin, la bannière est un aplat de
- * chrome : un état vide honnête, pas un décor. Spécification à fournir :
+ * Le paysage dessiné sur le fond de marque laisse la place à cette photo.
+ * Spécification à fournir :
  * JPEG/WebP 1600 × 900, ≤ 120 Ko, sujet dans le tiers médian, sans texte
  * incrusté (`docs/home-premium/PLAN.md` §7). Vérifié au rendu, pas au build :
  * la photo peut arriver sans redéploiement de code.
@@ -112,7 +113,8 @@ function HomeRow({
           <ProductCard discovery={discovery} key={p.slug} product={p} labels={cardLabels} single={primary && items.length === 1} />
         ))}
       </div>
-      {subtitle && sell && <div className="mt-3 flex flex-wrap items-center gap-x-3 text-sm text-mist">
+      {subtitle && sell && <div className="home-sell mt-3 flex flex-wrap items-center gap-x-3 text-sm text-mist">
+        <Icone taille={24}><path d="M3 10v11h18V10M2 10l2-7h16l2 7a3 3 0 0 1-5 1 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-5-1ZM9 21v-6h6v6" /></Icone>
         <p>{subtitle}</p>
         {sell && <Link href="/vendre" className="inline-flex min-h-11 items-center font-semibold text-cloud underline underline-offset-4">{sell}</Link>}
       </div>}
@@ -171,6 +173,7 @@ export default async function HomePage() {
   ]);
 
   const navigation = <HomeDestination zones={destinationsAccueil(zones, lang)}
+    commune={t(lang, "zone.level.komin")}
     catalogue={t(lang, "hero.s1.cta")} labels={HOME_COPY[lang]} guide={guideHref(lang, "acheter-pour-un-proche")} />;
   const offline = marketplaceCopy(lang);
   const decouverte = decouverteCopy(lang);
@@ -277,11 +280,11 @@ export default async function HomePage() {
         {/* BANNIÈRE — accueil premium §4.2 : UNE bannière, le h1 DEDANS, une
             phrase (≤ 8 mots), un seul CTA orange. Plus de titre séparé, plus de
             carrousel : le premier écran appartient aux produits. Le visuel de
-            marque reste facultatif ; sinon un aplat de chrome. */}
-        <section className="home-premier-ecran mx-auto max-w-6xl px-5 pt-3">
+            marque reste facultatif. */}
+        <section className="home-premier-ecran mx-auto max-w-6xl px-5 pt-3 home-intro">
           <div
             data-has-featured={Boolean(featured)}
-            className={`home-hero relative overflow-hidden rounded-xl ${opening ? "launch-hero" : "bg-chrome text-on-chrome"}`}
+            className={`home-hero relative overflow-hidden rounded-card ${opening ? "launch-hero" : "bg-chrome text-on-chrome"}`}
             style={opening || heroImage ? undefined : { backgroundImage: "var(--brand-gradient)" }}
           >
             {heroImage && !opening && (
@@ -295,6 +298,7 @@ export default async function HomePage() {
               />
             )}
             {heroImage && !opening && <div className="absolute inset-0 bg-chrome/50" aria-hidden="true" />}
+            {!heroImage && !opening && <HomeLittoral />}
             <div className="home-hero-copy relative">
               <p className="home-kicker">{t(lang, "home.kicker")}</p>
               <h1 className="home-headline max-w-xl">
@@ -303,12 +307,12 @@ export default async function HomePage() {
               <p className="text-on-chrome/90">
                 {t(lang, opening ? "launch.body" : "hero.s1.b")}
               </p>
-              {opening ? <div className="launch-actions">
+              {opening && <div className="launch-actions">
                 <Link href="/vendre" className="bouton bouton-primaire bouton-grand">
                   {t(lang, "launch.cta")}<span aria-hidden="true">↗</span>
                 </Link>
                 <Link href="/catalogue" className="editorial-link">{t(lang, "hero.s1.cta")}<span aria-hidden="true">→</span></Link>
-              </div> : navigation}
+              </div>}
               {opening && <p className="launch-note">{t(lang, "launch.note")}</p>}
               {/* Preuve sociale (V-27 A15) : un chiffre réel, absent sous le seuil. */}
               {!opening && preuve !== null && <p className="home-preuve">{t(lang, "home.proof.sellers", { n: String(preuve) })}</p>}
@@ -316,8 +320,9 @@ export default async function HomePage() {
             {/* Moitié droite de la bannière de LANCEMENT : un décor, pas une offre
                 (V-22, remplace V-21 §2 jusqu'à une vraie photo de vendeur·se). */}
             {opening && <HomeVitrine />}
-            {featured && <HomeFeatured product={featured} discovery={discovery} label={t(lang, "home.featured")} cta={t(lang, "home.product.cta")} missing={t(lang, "home.photo.missing")} fallback={t(lang, "card.title.fallback")} />}
           </div>
+          {featured && <HomeFeatured product={featured} discovery={discovery} label={t(lang, "home.featured")} cta={t(lang, "home.product.cta")} missing={t(lang, "home.photo.missing")} fallback={t(lang, "card.title.fallback")} />}
+          {!opening && navigation}
         </section>
 
         {/* CONFIANCE — quatre repères tenus, une ligne (§4.5). Audit du
@@ -392,14 +397,14 @@ export default async function HomePage() {
         <section className="home-return mx-auto max-w-6xl px-5 pt-10 md:pt-12" aria-labelledby="home-return-title">
           <h2 id="home-return-title">{HOME_COPY[lang].return}</h2>
           <div className="home-shortcuts">
-            <Link href="/decouvertes" prefetch={false}>{decouverte.personal}<span aria-hidden="true">↗</span></Link>
-            <Link href="/decouvertes?vue=saison" prefetch={false}>{decouverte.season}<span aria-hidden="true">↗</span></Link>
-            <Link href="/decouvertes?vue=promos" prefetch={false}>{decouverte.deals}<span aria-hidden="true">↗</span></Link>
-            <Link href="/alertes-achat" prefetch={false}>{libellesAlertes(lang).titre}<span aria-hidden="true">↗</span></Link>
-            <Link href="/favoris">{t(lang, "collections.favorites")}<span aria-hidden="true">↗</span></Link>
-            <Link href="/boutiques-suivies">{t(lang, "collections.shops")}<span aria-hidden="true">↗</span></Link>
-            <Link href="/mes-achats">{t(lang, "purchases.title")}<span aria-hidden="true">↗</span></Link>
-            <Link href="/assistant">{SHOPPING_COPY[lang].title}<span aria-hidden="true">↗</span></Link>
+            <Link href="/decouvertes" prefetch={false}><Icone taille={20}><path d="M12 3l2.7 6.3L21 12l-6.3 2.7L12 21l-2.7-6.3L3 12l6.3-2.7ZM4 3v4M2 5h4" /></Icone>{decouverte.personal}<span aria-hidden="true">↗</span></Link>
+            <Link href="/decouvertes?vue=saison" prefetch={false}><Icone taille={20}><path d="M4 5h16v16H4ZM8 3v4m8-4v4M4 10h16m-12 5h3m3 0h2" /></Icone>{decouverte.season}<span aria-hidden="true">↗</span></Link>
+            <Link href="/decouvertes?vue=promos" prefetch={false}><Icone taille={20}><path d="M3 3h9l10 10-9 9L3 12ZM8 7a1 1 0 1 0 0 2 1 1 0 1 0 0-2" /></Icone>{decouverte.deals}<span aria-hidden="true">↗</span></Link>
+            <Link href="/alertes-achat" prefetch={false}><Icone taille={20}><path d="M5 10a7 7 0 0 1 14 0c0 5 2 6 2 7H3c0-1 2-2 2-7ZM10 20a2.5 2.5 0 0 0 4 0" /></Icone>{libellesAlertes(lang).titre}<span aria-hidden="true">↗</span></Link>
+            <Link href="/favoris"><Icone taille={20}><path d="M12 21 4 13C-2 7 6 0 12 6c6-6 14 1 8 7Z" /></Icone>{t(lang, "collections.favorites")}<span aria-hidden="true">↗</span></Link>
+            <Link href="/boutiques-suivies"><Icone taille={20}><path d="M3 10v11h18V10M2 10l2-7h16l2 7a3 3 0 0 1-5 1 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-5-1ZM9 21v-6h6v6" /></Icone>{t(lang, "collections.shops")}<span aria-hidden="true">↗</span></Link>
+            <Link href="/mes-achats"><Icone taille={20}><path d="M4 7h16l1 14H3ZM8 10V7a4 4 0 0 1 8 0v3" /></Icone>{t(lang, "purchases.title")}<span aria-hidden="true">↗</span></Link>
+            <Link href="/assistant"><Icone taille={20}><path d="M3 4h18v13H9l-6 4Zm5 6h.5m3.5 0h.5m3.5 0h.5" /></Icone>{SHOPPING_COPY[lang].title}<span aria-hidden="true">↗</span></Link>
           </div>
           <HomeRecent title={offline.offlineTitle} erase={offline.erase} />
         </section>
