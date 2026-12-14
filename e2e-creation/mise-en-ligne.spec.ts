@@ -118,6 +118,8 @@ test("un service : créé par le vendeur, invisible en brouillon, publié par la
   // 4. Le public le voit au catalogue, puis sur sa fiche.
   const apres = await catalogue(browser);
   await expect(apres.page.getByText("1 résultat.")).toBeVisible();
+  const exclusion = await apres.page.request.get(`${STUB}/rest/v1/products?id=neq.${fiche.id}`);
+  expect(await exclusion.json()).toEqual([]);
   await apres.page.getByRole("link", { name: new RegExp(TITRE) }).first().click();
   await expect(apres.page.getByRole("heading", { level: 1, name: TITRE })).toBeVisible();
   await expect(apres.page.getByText(/500/).first()).toBeVisible();
