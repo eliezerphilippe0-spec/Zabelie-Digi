@@ -28,7 +28,7 @@ export function RetourCatalogue({ children }: { children: ReactNode }) {
   const brut = useSyncExternalStore(sansAbonnement, instantane, () => null);
   const retour = brut ? lireRetour(brut, slugOffre(location.pathname)) : null;
   return (
-    <Link className="inline-flex min-h-11 items-center justify-self-start text-sm text-mist hover:text-cloud lg:col-span-2"
+    <Link className="inline-flex min-h-11 items-center justify-self-start text-sm text-mist hover:text-cloud md:col-span-2"
       href={retour?.href ?? "/catalogue"} prefetch={false}
       onNavigate={() => {
         if (!retour) return;

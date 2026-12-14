@@ -168,7 +168,9 @@ test("le bouton d'achat n'envoie la zone que lorsque le sélecteur existe, et el
 
 test("la fiche produit ne charge la zone de remise que pour un objet physique", () => {
   const src = lire("app/produit/[slug]/page.tsx");
-  assert.match(src, /const zoneRemise = pickByKind\(product\.kind, \{ file: false, service: false, physical: true \}\)\s*&&\s*isSupabaseConfigured\(\)\s*\?\s*await chargerZoneRemise\(/);
+  assert.match(src, /const objet = isTrackedStockKind\(product\.kind\);/);
+  assert.match(src, /const client = isSupabaseConfigured\(\) \? createClient\(\) : null;/);
+  assert.match(src, /objet && client \? chargerZoneRemise\(lang, product\.creatorId \?\? null\) : null,/);
 });
 
 test("le composant client ne lit ni la langue ni t() : tous les libellés arrivent en props", () => {

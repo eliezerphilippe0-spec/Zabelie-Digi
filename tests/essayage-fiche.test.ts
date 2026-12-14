@@ -93,7 +93,8 @@ const sansCommentaires = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, " ").repl
 const PAGE = sansCommentaires(readFileSync("app/produit/[slug]/page.tsx", "utf8"));
 
 test("EF6 — la page : la décision vient du serveur, pour le visiteur de la session, et le bouton suit « Ajouter au panier »", () => {
-  assert.match(PAGE, /const essayage = isSupabaseConfigured\(\)\s*\?\s*await boutonEssayage\(\{ env: lireEnvEssayage\(\), base: \(\) => baseEssayage\(createAdminClient\(\)\) \}, product, visiteur\?\.id\)\s*:\s*false;/);
+  assert.match(PAGE, /const visiteur = client \? \(await \(await client\)\.auth\.getUser\(\)\)\.data\.user : null;/);
+  assert.match(PAGE, /const \[essayage, relatedOffers\] = await Promise\.all\(\[\s*isSupabaseConfigured\(\)\s*\?\s*boutonEssayage\(\{ env: lireEnvEssayage\(\), base: \(\) => baseEssayage\(createAdminClient\(\)\) \}, product, visiteur\?\.id\)\s*:\s*false,/);
   assert.match(PAGE, /<AddToCart productId=\{product\.id\} labels=\{libellesPanier\} connecte=\{Boolean\(visiteur\)\} \/>\s*\{essayage && <EssayageBouton produitId=\{product\.id\} labels=\{libellesEssayage\(lang, product\.title\)\} panier=\{libellesPanier\} \/>\}/);
   assert.equal(PAGE.match(/<EssayageBouton/g)?.length, 1, "un seul bouton, sous la condition");
 });

@@ -1,3 +1,5 @@
+import { cache } from "react";
+import { preload } from "react-dom";
 import { SellerPixels } from "@/components/seller-pixels";
 import { lirePixelsVendeur } from "@/lib/pixels-server";
 import { supportCopy } from "@/lib/support-copy";
@@ -27,7 +29,7 @@ import { notFound } from "next/navigation";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { formatHTG } from "@/lib/sample-data";
-import { getProductView, isSupabaseConfigured } from "@/lib/products";
+import { getProductView, isSupabaseConfigured, type ProductView } from "@/lib/products";
 import { createClient } from "@/lib/supabase/server";
 import { listerMedias } from "@/lib/product-media";
 import { lireComparePrix, pourcentageRabais } from "@/lib/product-discount";
@@ -60,7 +62,7 @@ import { kobaraProposable, monCashDirectProposable, stripeProposable } from "@/l
 import { usdCentsFromHtg, formatUsd } from "@/lib/payment-utils";
 import { ShareButtons } from "@/components/share-buttons";
 import { MessageForm } from "@/components/message-form";
-import { coverUrlAt, COVER_WIDTHS, photosCarte } from "@/lib/product-image";
+import { photoFiche } from "@/lib/product-image";
 import { getLang } from "@/lib/i18n-server";
 import { metaLangue } from "@/lib/langue-url";
 import { t, tn, type Lang } from "@/lib/i18n";
@@ -70,6 +72,7 @@ import {
   deliveryNoticeKey,
   isService,
   isDownloadable,
+  isTrackedStockKind,
   pickByKind,
 } from "@/lib/product-kind";
 import { jsonLdProduit } from "@/lib/jsonld-produit";
@@ -79,6 +82,9 @@ import { MessageErreur } from "@/components/message-erreur";
 import { RappelAchat } from "@/components/rappel-achat";
 
 export const dynamic = "force-dynamic";
+
+// Même lecture pour les métadonnées et le corps, limitée au rendu courant.
+const lireProduit = cache(getProductView);
 
 /**
  * Aperçu de partage — la fiche produit est diffusée par lien WhatsApp, donc
@@ -96,7 +102,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const [product, lang] = await Promise.all([getProductView(slug).catch(() => undefined), getLang()]);
+  const [product, lang] = await Promise.all([lireProduit(slug).catch(() => undefined), getLang()]);
   if (!product) return { title: "Produit introuvable — Zabelie" };
   const langue = metaLangue(`/produit/${product.slug}`, lang);
 
@@ -240,45 +246,7 @@ function Stars({ value }: { value: number }) {
   );
 }
 
-export default async function ProductPage({
-  params, searchParams,
-}: {
-  params: Promise<{ slug: string }>;
-  searchParams: Promise<{ offre?: string; recommande?: string }>;
-}) {
-  const { slug } = await params;
-  const [product, lang] = await Promise.all([getProductView(slug), getLang()]);
-  if (!product) notFound();
-
-  const [reviews, physical, medias, compareHtg, flash, digitalRelease, digitalDetails] = await Promise.all([
-    product.creatorId ? getProductReviews(product.id) : Promise.resolve([]),
-    getPhysicalView(product.id),
-    // Galerie V-1A — [] en démo, [] tant que 0073 n'est pas appliquée.
-    isSupabaseConfigured()
-      ? createClient().then((c) => listerMedias(c, product.id))
-      : Promise.resolve([]),
-    // Rabais V-4 — null en démo, null tant que 0075 n'est pas appliquée.
-    isSupabaseConfigured()
-      ? createClient().then((c) => lireComparePrix(c, product.id))
-      : Promise.resolve(null),
-    // Vente flash (0080) — null en démo, null tant que 0080 n'est pas appliquée.
-    isSupabaseConfigured()
-      ? createClient().then((c) => offreFlashActive(c, product.id))
-      : Promise.resolve(null),
-    isDownloadable(product.kind) ? getPublicDigitalRelease(product.id) : null,
-    isDownloadable(product.kind) ? getDigitalDetails([product.id]) : null,
-  ]);
-  const digital = digitalDetails?.get(product.id);
-  /* Barre « déjà pris » des ventes flash : même comptage que le
-   * checkout (`flashEpuisee`). Seulement si l'offre a un plafond ; `null` si
-   * le comptage échoue — la barre ne s'affiche pas plutôt que de mentir. */
-  const flashVendues = flash && flash.unitesMax !== null ? await unitesVendues(createAdminClient(), product.id, flash) : null;
-  /* AUCUN RAIL À PROPOSER (P0-2) : MonCash direct fermé sur une production non
-   * configurée, et aucun autre rail activé. Le bloc d'achat le DIT au lieu de
-   * rendre un bouton qui échouerait, ou pas de bouton du tout sans un mot. */
-  const essai = estOffreEssai(product.slug);
-  const aucunRail = buildBuyOptions(lang, flash ? flash.prixFlashHtg : product.priceHTG, essai).length === 0;
-
+async function ageFiche(product: ProductView) {
   /* Âge minimum (0115) — lu en base par l'ascendance du rayon, jamais déduit
    * du slug ici. Une lecture en échec rend 0 : la fiche n'affiche alors ni
    * mention ni case, et c'est le checkout qui refuse (503, fail-closed). La
@@ -292,35 +260,84 @@ export default async function ProductPage({
       console.error("[fiche] age minimum illisible", { productId: product.id, e: String(e) });
     }
   }
+  return ageMinimum;
+}
 
-  /* Qui regarde ? Uniquement pour décider du point d'entrée de la messagerie
-   * (un vendeur ne s'écrit pas à lui-même, un visiteur non connecté doit se
-   * connecter d'abord) et pour offrir au vendeur la réponse aux avis (0139,
-   * que la base revérifie). Aucune donnée personnelle n'entre dans le rendu. */
-  const visiteur = isSupabaseConfigured()
-    ? (await (await createClient()).auth.getUser()).data.user
-    : null;
+// Les offres et l'essayage dépendent de la session vérifiée, pas de la galerie.
+async function contexteVisiteur(product: ProductView, client: ReturnType<typeof createClient> | null) {
+  const visiteur = client ? (await (await client).auth.getUser()).data.user : null;
   const estVendeur = visiteur?.id === product.creatorId;
-  /* Essayage virtuel (docs/74, tâche 4.3) : interrupteur, visiteur connecté
-   * qui n'est pas le vendeur, fiche éligible en base ; l'exposition est notée
-   * dans les deux groupes, le bouton ne s'affiche que pour le groupe « essai ». */
-  const essayage = isSupabaseConfigured()
-    ? await boutonEssayage({ env: lireEnvEssayage(), base: () => baseEssayage(createAdminClient()) }, product, visiteur?.id)
-    : false;
-  // Badge « Identité vérifiée » (0138) : vide sur toute erreur, jamais inventé.
-  const identiteVerifiee = product.creatorId ? (await identitesVerifiees([product.creatorId])).has(product.creatorId) : false;
-  // Pixels publicitaires du vendeur (0123) : chargés seulement après consentement.
-  const pixels = await lirePixelsVendeur(product.creatorId);
-  const relatedOffers = estVendeur ? [] : await publicOffers(product.id, visiteur?.id);
-  const query = await searchParams;
+  const [essayage, relatedOffers] = await Promise.all([
+    isSupabaseConfigured()
+      ? boutonEssayage({ env: lireEnvEssayage(), base: () => baseEssayage(createAdminClient()) }, product, visiteur?.id)
+      : false,
+    estVendeur ? [] : publicOffers(product.id, visiteur?.id),
+  ]);
+  return { visiteur, estVendeur, essayage, relatedOffers };
+}
+
+export default async function ProductPage({
+  params, searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ offre?: string; recommande?: string }>;
+}) {
+  const { slug } = await params;
+  const [product, lang] = await Promise.all([lireProduit(slug), getLang()]);
+  if (!product) notFound();
+
+  // Dès que la couverture est connue, sans attendre les avis ni le vendeur.
+  const photo = photoFiche(product.coverUrl);
+  if (photo.src && !photo.src.startsWith("data:")) {
+    preload(photo.src, {
+      as: "image", fetchPriority: "high",
+      imageSrcSet: photo.srcSet, imageSizes: photo.sizes,
+    });
+  }
+
+  const client = isSupabaseConfigured() ? createClient() : null;
+  const objet = isTrackedStockKind(product.kind);
+  const fichier = isDownloadable(product.kind);
+  const commitmentApplicable = pickByKind(product.kind, { file: false, service: true, physical: true });
+  // Seul le décompte attend la vente flash, et uniquement si elle est plafonnée.
+  const promotion = client?.then(async c => {
+    const flash = await offreFlashActive(c, product.id);
+    const flashVendues = flash && flash.unitesMax !== null
+      ? await unitesVendues(createAdminClient(), product.id, flash) : null;
+    return { flash, flashVendues };
+  }) ?? { flash: null, flashVendues: null };
+
+  const [
+    reviews, physical, medias, compareHtg, { flash, flashVendues }, digitalRelease, digitalDetails,
+    ageMinimum, { visiteur, estVendeur, essayage, relatedOffers }, identites, pixels, commitments,
+    zoneRemise, delaiConstate, query,
+  ] = await Promise.all([
+    product.creatorId ? getProductReviews(product.id) : [],
+    objet ? getPhysicalView(product.id) : null,
+    client?.then(c => listerMedias(c, product.id)) ?? [],
+    client?.then(c => lireComparePrix(c, product.id)) ?? null,
+    promotion,
+    fichier ? getPublicDigitalRelease(product.id) : null,
+    fichier ? getDigitalDetails([product.id]) : null,
+    ageFiche(product),
+    contexteVisiteur(product, client),
+    product.creatorId ? identitesVerifiees([product.creatorId]) : null,
+    lirePixelsVendeur(product.creatorId),
+    commitmentApplicable ? getProductCommitments([product.id]) : null,
+    objet && client ? chargerZoneRemise(lang, product.creatorId ?? null) : null,
+    objet && client ? delaiConstateVendeur(product.creatorId) : null,
+    searchParams,
+  ]);
+  const digital = digitalDetails?.get(product.id);
+  const identiteVerifiee = product.creatorId ? identites?.has(product.creatorId) === true : false;
+  const essai = estOffreEssai(product.slug);
+  const aucunRail = buildBuyOptions(lang, flash ? flash.prixFlashHtg : product.priceHTG, essai).length === 0;
   const offerParam = query.offre;
   const recommendationSource = typeof query.recommande === "string" && OFFER_UUID.test(query.recommande) ? query.recommande : undefined;
   const selectedOfferId = typeof offerParam === "string" && OFFER_UUID.test(offerParam) ? offerParam : undefined;
   const peutEcrire = Boolean(visiteur && product.creatorId) && !estVendeur;
   const connexionVendeur = `/connexion?next=${encodeURIComponent(`/produit/${product.slug}#contacter-vendeur`)}`;
 
-  const commitmentApplicable = pickByKind(product.kind, { file: false, service: true, physical: true });
-  const commitments = commitmentApplicable ? await getProductCommitments([product.id]) : null;
   const engagement = commitments?.get(product.id);
   const fiche = presentationFiche(lang, product.kind, engagement, aucunRail);
   // Si les deux délais divergent, ne montrer que l'engagement dans le détail.
@@ -334,18 +351,6 @@ export default async function ProductPage({
           }))
     : null;
   const trustLabels = marketplaceCopy(lang);
-  /* Zone de remise (0161) : seulement pour un objet physique, jamais bloquante —
-   * `null` (aucune commune ouverte, lecture en échec) supprime le sélecteur et le
-   * parcours d'achat reste identique à celui d'avant. */
-  const zoneRemise = pickByKind(product.kind, { file: false, service: false, physical: true }) && isSupabaseConfigured()
-    ? await chargerZoneRemise(lang, product.creatorId ?? null)
-    : null;
-  /* Délai constaté (0165) : MESURÉ sur les réceptions confirmées par les acheteurs,
-   * jamais déclaré. Fail-closed : sans ligne (seuil non atteint, lecture en échec,
-   * 0165 pas encore appliquée) la fiche reste identique à celle d'avant. */
-  const delaiConstate = pickByKind(product.kind, { file: false, service: false, physical: true }) && isSupabaseConfigured()
-    ? await delaiConstateVendeur(product.creatorId)
-    : null;
   const delaiMontre = delaiAffichable(delaiConstate);
   const delaiTexte = delaiMontre !== null
     ? (() => { const u = uniteDelai(delaiMontre); return t(lang, u.cle, { n: String(u.n) }); })()
@@ -397,7 +402,7 @@ export default async function ProductPage({
       <SiteNav />
 
       <main id="main">
-      <section className="mx-auto grid max-w-6xl gap-4 px-5 pb-16 pt-2 lg:grid-cols-2 lg:gap-x-10 lg:pt-5">
+      <section className="mx-auto grid max-w-6xl grid-cols-1 gap-3 px-5 pb-16 pt-2 md:grid-cols-2 md:gap-x-6 lg:gap-x-10 lg:pt-5">
         <RetourCatalogue>
           {t(lang, "product.back")}
         </RetourCatalogue>
@@ -407,15 +412,16 @@ export default async function ProductPage({
             qu'aucun acheteur ne voyait. Sur une marketplace, la photo EST le
             produit. Redimensionnée au CDN Supabase (lib/product-image), pas
             au rendu : aucun quota Vercel, ~40 Ko au lieu de 5 Mo. */}
-        <div className="min-w-0">
-          {coverUrlAt(product.coverUrl, COVER_WIDTHS.detail) || medias.length > 0 ? (
+        <div className="min-w-0 md:row-span-2">
+          {photo.src || medias.length > 0 ? (
             /* V-1A (docs/35) : la galerie RÉELLE — l'inverse exact des
                vignettes factices retirées par BL-119. Sans 0073 appliquée,
                `medias` est vide et le rendu est la couverture seule,
                exactement comme avant. */
             <GalerieProduit
-              couverture={coverUrlAt(product.coverUrl, COVER_WIDTHS.detail)}
-              petitesTailles={photosCarte(product.coverUrl)}
+              couverture={photo.src}
+              srcSet={photo.srcSet}
+              sizes={photo.sizes}
               medias={medias.filter((m) => m.kind === "image").map((m) => m.url)}
               video={medias.find((m) => m.kind === "video")?.url ?? null}
               videoLabel={t(lang, "product.video.seller")}
@@ -428,8 +434,9 @@ export default async function ProductPage({
           )}
         </div>
 
-        {/* Infos + achat */}
-        <div className="flex min-w-0 flex-col break-words">
+        {/* Sur un petit écran, le résumé passe avant la galerie. Un seul
+            panier, dans le flux, conserve son état lors d'une rotation. */}
+        <div className="flex min-w-0 flex-col break-words max-[22.5rem]:row-start-2">
           <div className="flex flex-wrap items-center gap-2">
             {kindKey && (
               <span className="etiquette etiquette-neutre">
@@ -495,7 +502,7 @@ export default async function ProductPage({
           {/* Prix en plein (audit UX 2026-09-02, #7) : le chiffre qui décide
               l'achat ne se rend pas en dégradé transparent. */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <p className="numeric text-3xl">
+          <p className="numeric text-3xl leading-normal">
             {physical && physical.variants.length > 1 && !flash ? <span className="mr-2 text-sm font-normal">{t(lang, "product.price.from")}{" "}</span> : null}
             {/* L'équivalent ≈USD porte sur le prix RÉELLEMENT affiché et
                 débité (le prix flash s'il y en a un), pas sur le prix plein :
@@ -529,9 +536,11 @@ export default async function ProductPage({
             </p>
           )}
           </div>
+          {actionsPanier}
+        </div>
+        <div className="flex min-w-0 flex-col break-words md:col-start-2">
           {aucunRail ? (
             <div>
-              {actionsPanier}
               {product.creatorId && !estVendeur && (
                 <Link href={visiteur ? "#contacter-vendeur" : connexionVendeur}
                   className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
@@ -751,11 +760,6 @@ export default async function ProductPage({
                   {t(lang, "trust.2.b")}
                 </p>
               )}
-
-              {/* Le panier ne remplace pas l'achat direct : il ajoute le cas
-                  « je prends plusieurs choses ». Bouton secondaire, sous le
-                  primaire — la hiérarchie dit le chemin recommandé. */}
-              {!aucunRail && actionsPanier}
             </div>
             {/* Réassurance générale APRÈS le bouton (V-28 A20) : la remise, qu'il
                 faut lire avant de payer, reste au-dessus. */}

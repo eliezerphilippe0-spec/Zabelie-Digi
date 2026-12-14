@@ -14,7 +14,8 @@ import { useState } from "react";
  */
 export function GalerieProduit({
   couverture,
-  petitesTailles,
+  srcSet,
+  sizes,
   medias,
   video = null,
   videoLabel,
@@ -22,7 +23,8 @@ export function GalerieProduit({
 }: {
   /** L'URL de la couverture (déjà dimensionnée par l'appelant), ou null. */
   couverture: string | null;
-  petitesTailles?: string;
+  srcSet?: string;
+  sizes?: string;
   /** Les URLs des photos de la galerie, dans l'ordre. */
   medias: string[];
   /** L'URL de la vidéo (une seule, V-1B), ou null. */
@@ -54,8 +56,8 @@ export function GalerieProduit({
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={actif.url}
-          srcSet={petitesTailles && actif.url === couverture ? `${petitesTailles}, ${couverture} 1000w` : undefined}
-          sizes={petitesTailles && actif.url === couverture ? "(min-width: 1024px) 536px, calc(100vw - 40px)" : undefined}
+          srcSet={actif.url === couverture ? srcSet : undefined}
+          sizes={actif.url === couverture ? sizes : undefined}
           alt={alt}
           width={800}
           height={600}
@@ -91,10 +93,13 @@ export function GalerieProduit({
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={m.url}
+                  srcSet={m.url === couverture ? srcSet : undefined}
+                  sizes={m.url === couverture ? sizes : undefined}
                   alt=""
                   width={72}
                   height={54}
                   loading="lazy"
+                  fetchPriority="low"
                   decoding="async"
                   className="aspect-[4/3] w-18 object-cover"
                 />
