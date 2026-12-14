@@ -47,8 +47,10 @@ export function RepereOffre({ lang, produit, physique, engagement, conditions, t
       ? formatDigitalSize(tailles.reduce<number>((total, n) => total + (n ?? 0), 0), lang) : null;
     return <div className={classe}>
       {(fichier?.formats || taille) && <p className="font-semibold">{[fichier?.formats, taille].filter(Boolean).join(" · ")}</p>}
-      {manifeste?.preview && <p className="line-clamp-2">{manifeste.preview}</p>}
-      <a className="inline-flex min-h-11 items-center underline" href="#digital-details-title">{t(lang, "digital.title")}</a>
+      <div className="flex flex-wrap gap-x-4">
+        {manifeste?.preview && <a className="inline-flex min-h-11 items-center underline" href="#digital-preview">{t(lang, "studio.preview")}</a>}
+        <a className="inline-flex min-h-11 items-center underline" href="#digital-details-title">{t(lang, "digital.title")}</a>
+      </div>
       <p className="text-mist">{t(lang, "digital.access")}</p>
     </div>;
   }
