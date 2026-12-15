@@ -464,7 +464,7 @@ export function BuyButton({
           {draftScope && trustLabels && <p className="text-xs text-mist">{trustLabels.draft}</p>}
           {(["name", "phone", "locality", "note"] as const).map(field => <label key={field} className="block text-sm">
             <span>{recipient[field]}</span>
-            <input className="mt-1 min-h-11 w-full rounded-xl border border-line bg-ink/40 px-3" type={field === "phone" ? "tel" : "text"} autoComplete="off"
+            <input className="mt-1 min-h-11 w-full rounded-xl border border-line bg-ink/40 px-3 text-base" type={field === "phone" ? "tel" : "text"} autoComplete="off"
               maxLength={field === "name" ? 100 : field === "phone" ? 30 : field === "locality" ? 160 : 500}
               value={recipientInput[field]} disabled={busy} onChange={e => setRecipientFields(prev => ({ ...prev, [field]: e.target.value }))}/>
           </label>)}
@@ -610,7 +610,7 @@ export function BuyButton({
             placeholder={coupon.placeholder}
             aria-label={coupon.placeholder}
             maxLength={24}
-            className="code-lisible min-w-0 flex-1 rounded-xl border border-line bg-surface/60 px-3 py-2 text-sm uppercase text-cloud placeholder:normal-case placeholder:text-mist focus:border-brand/60 focus:outline-none"
+            className="code-lisible min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface/60 px-3 py-2 text-base uppercase text-cloud placeholder:normal-case placeholder:text-mist focus:border-brand/60 focus:outline-none"
           />
           <button
             type="button"

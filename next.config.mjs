@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import withSerwistInit from "@serwist/next";
 import { releaseIdForCommit } from "./lib/deployment-release.mjs";
+import { assetHorsLigne } from "./lib/precache-hors-ligne.mjs";
 
 /** Base policy for assets and API responses. The proxy sets a strict nonce
  * policy for rendered pages; root layout reads request headers (dynamic SSR). */
@@ -87,7 +88,10 @@ const nextConfig = {
  */
 const withSerwist = withSerwistInit({
   swSrc: "app/sw.ts",
-  // Fallbacks configure routing, but Serwist requires explicit precaching.
+  // L'installation ne doit pas télécharger les scripts de toutes les routes.
+  // app/sw.ts garde les autres fichiers immuables à la demande (CacheFirst).
+  include: [assetHorsLigne],
+  // Serwist ajoute le document après le filtrage des fichiers webpack.
   additionalPrecacheEntries: [{ url: "/hors-ligne", revision: randomUUID() }],
   swDest: "public/sw.js",
   disable: process.env.NODE_ENV === "development",

@@ -8,6 +8,14 @@
 @import "./editorial-marketplace.css";
 @import "./zabelie-theme.css"; /* SOURCE UNIQUE des design tokens */
 
+/* Écran à une colonne ou téléphone en paysage. La catégorie passe
+   sous le prix et le panier, même si la fiche a deux colonnes. */
+@custom-variant fiche-compacte {
+  @media (width < 48rem), (height < 30rem) {
+    @slot;
+  }
+}
+
 @layer base {
   /* `scroll-behavior: smooth` vit dans le bloc `no-preference` de la couche
      utilities, plus bas : le glissé des ancres respecte le mouvement réduit. */

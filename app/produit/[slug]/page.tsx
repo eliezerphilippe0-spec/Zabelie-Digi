@@ -391,7 +391,7 @@ export default async function ProductPage({
   );
 
   return (
-    <div className="bg-grain min-h-dvh">
+    <div className="page-fiche bg-grain min-h-dvh">
       <RememberPublicListing slug={product.slug} title={product.title} priceHTG={flash ? flash.prixFlashHtg : product.priceHTG}/>
       {!aucunRail && !essai && (
       <script nonce={(await headers()).get("x-zabelie-nonce") ?? undefined}
@@ -402,7 +402,7 @@ export default async function ProductPage({
       <SiteNav />
 
       <main id="main">
-      <section className="mx-auto grid max-w-6xl grid-cols-1 gap-3 px-5 pb-16 pt-2 max-[22.5rem]:gap-2 max-[22.5rem]:pt-0 md:grid-cols-2 md:gap-x-6 lg:gap-x-10 lg:pt-5">
+      <section className="mx-auto grid max-w-6xl grid-cols-1 gap-2 px-5 pb-16 md:grid-cols-2 md:gap-x-6 md:gap-y-3 md:pt-2 lg:gap-x-10 lg:pt-5">
         <RetourCatalogue>
           {t(lang, "product.back")}
         </RetourCatalogue>
@@ -436,8 +436,8 @@ export default async function ProductPage({
 
         {/* Sur un petit écran, le résumé passe avant la galerie. Un seul
             panier, dans le flux, conserve son état lors d'une rotation. */}
-        <div className="flex min-w-0 flex-col break-words max-[22.5rem]:row-start-2">
-          <div className="flex flex-wrap items-center gap-2 max-[22.5rem]:order-last max-[22.5rem]:mt-3">
+        <div className="flex min-w-0 flex-col break-words max-md:row-start-2">
+          <div className="flex flex-wrap items-center gap-2 fiche-compacte:order-last fiche-compacte:mt-3">
             {kindKey && (
               <span className="etiquette etiquette-neutre">
                 {t(lang, kindKey)}
@@ -454,7 +454,7 @@ export default async function ProductPage({
             )}
           </div>
 
-          <h1 className="mt-4 max-[22.5rem]:mt-0">
+          <h1 className="mt-4 fiche-compacte:mt-0">
             {product.title}
           </h1>
           {ageMinimum > 0 && (
@@ -543,6 +543,7 @@ export default async function ProductPage({
             <div>
               {product.creatorId && !estVendeur && (
                 <Link href={visiteur ? "#contacter-vendeur" : connexionVendeur}
+                  prefetch={false}
                   className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
                   {t(lang, visiteur ? "msg.ask.title" : "msg.login")}
                 </Link>
@@ -554,6 +555,7 @@ export default async function ProductPage({
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-mist">
             {product.creatorId ? (
               <Link
+                prefetch={false}
                 href={`/createur/${product.creatorId}`}
                 className="inline-flex min-h-11 min-w-0 items-center text-cloud underline underline-offset-4"
               >

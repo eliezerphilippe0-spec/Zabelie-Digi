@@ -16,6 +16,29 @@ async function intercepter(page: Page) {
   return appels;
 }
 
+test("sur un écran court, le consentement laisse accessibles les commandes fixes", async ({ page }) => {
+  const appels = await intercepter(page);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/produit/pixel-test", { waitUntil: "networkidle" });
+  const bandeau = page.locator("[data-bandeau-pixels]");
+  await expect(bandeau).toBeVisible();
+  for (const dimensions of [{ width: 320, height: 568 }, { width: 568, height: 320 }]) {
+    await page.setViewportSize(dimensions);
+    await expect(page.locator(".barre-nav")).toBeVisible();
+    const libre = await bandeau.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      const fixes = Array.from(document.querySelectorAll<HTMLElement>(".barre-nav, .rappel-achat"))
+        .filter(barre => barre.offsetHeight);
+      return rect.top >= 0 && fixes.every(barre => rect.bottom <= barre.getBoundingClientRect().top);
+    });
+    expect(libre).toBe(true);
+    for (const bouton of await bandeau.getByRole("button").all()) {
+      await bouton.click({ trial: true });
+    }
+  }
+  expect(appels).toEqual([]);
+});
+
 test("aucun pixel avant consentement ; le refus est retenu", async ({ page }) => {
   const appels = await intercepter(page);
   const r = await page.goto("/produit/pixel-test", { waitUntil: "networkidle" });

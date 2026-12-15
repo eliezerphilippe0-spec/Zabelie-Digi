@@ -6,11 +6,17 @@ const article = "filtre-huile-corolla";
 for (const [slug, width, height] of [
   [service, 320, 568],
   [service, 320, 720],
+  [service, 360, 640],
+  [service, 375, 667],
+  [service, 412, 732],
+  [service, 568, 320],
+  [service, 844, 390],
   [service, 390, 844],
   [service, 768, 900],
   [service, 1440, 900],
   [article, 320, 568],
   [article, 320, 720],
+  [article, 375, 667],
   [article, 768, 900],
 ] as const) {
   test(`${slug} à ${width} × ${height} px, prix et panier entièrement visibles dès l’ouverture`, async ({ page, context, baseURL }) => {

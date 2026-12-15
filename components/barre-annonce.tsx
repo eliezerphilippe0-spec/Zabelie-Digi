@@ -53,7 +53,7 @@ export function BarreAnnonce({ lang }: { lang: Lang }) {
       {annonces.map((a) => (
         <li key={a.texte} className="annonce-item">
           {a.href ? (
-            <Link href={a.href} tabIndex={copie ? -1 : undefined} className="annonce-lien">
+            <Link href={a.href} tabIndex={copie ? -1 : undefined} prefetch={false} className="annonce-lien">
               {a.texte}
             </Link>
           ) : (
