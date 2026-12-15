@@ -26,7 +26,7 @@ import {
 } from "@/lib/products";
 import { sessionFingerprint } from "@/lib/search-demand";
 import { headers } from "next/headers";
-import { getCategoryFacets, productIdsInCategory } from "@/lib/taxonomy";
+import { getCategoryFacets, getMenuRayons, productIdsInCategory } from "@/lib/taxonomy";
 import { getLang } from "@/lib/i18n-server";
 import { metaLangue } from "@/lib/langue-url";
 import { partage } from "@/lib/meta-page";
@@ -85,32 +85,40 @@ export default async function CataloguePage({
   const { q, cat, sous, page, zd, zk, zq, univers: universe, minPrice, maxPrice, sort, priceRangeInvalid } = parseCatalogueSearch(await searchParams);
   const selection = universe ? CATALOGUE_UNIVERSES[universe] : undefined;
   const activeCat = cat ?? "Tout";
-  const [lang, categories, zones, discovery] = await Promise.all([
-    getLang(),
+  const langue = getLang();
+  const listeZones = isSupabaseConfigured() ? getZonesActives() : Promise.resolve([] as Zone[]);
+
+  // Sans filtre communal, les résultats peuvent démarrer sans attendre le
+  // sélecteur de zones. Un enfant périmé dans la cascade GET reste ignoré.
+  async function chargerPage() {
+    const [productIds, zones] = await Promise.all([
+      sous ? productIdsInCategory(sous) : null,
+      zk || zq ? listeZones : [],
+    ]);
+    const zkValide = zk && zones.some((z) => z.id === zk && z.parent_id === zd) ? zk : undefined;
+    const zqValide = zq && zones.some((z) => z.id === zq && z.parent_id === zkValide) ? zq : undefined;
+    const zoneId = zqValide || zkValide || zd || undefined;
+    const resultats = await getPublishedProductsPage({
+      q, category: activeCat, kind: selection?.kind, page,
+      productIds: productIds ?? undefined,
+      zoneId, minPrice, maxPrice, sort,
+    });
+    return { productIds, zkValide, zqValide, zoneId, resultats };
+  }
+
+  const [lang, categories, zones, discovery, lot, facettes, maZone] = await Promise.all([
+    langue,
     getCatalogueCategories(selection?.kind),
-    isSupabaseConfigured() ? getZonesActives() : Promise.resolve([] as Zone[]),
+    listeZones,
     isSupabaseConfigured() ? pricingClient().then(client => readSellerPricing(client)).then(Boolean) : false,
+    chargerPage(),
+    activeCat !== "Tout" ? langue.then(l => getCategoryFacets(activeCat, l, selection?.kind)) : [],
+    listeZones.then(zones => zones.length ? lireZoneAcheteur(zones) : null),
+    // SiteNav réutilise le menu via le cache React de la requête.
+    langue.then(getMenuRayons),
   ]);
-
-  // PR-Z3 (docs/33 §4) : la zone active est la plus PROFONDE choisie —
-  // katye > komin > depatman — APRÈS validation de cohérence : la cascade
-  // GET sans JS laisse un `zk`/`zq` périmé survivre à un changement de `zd`
-  // dans la même soumission ; un enfant qui n'appartient pas au parent
-  // soumis est simplement IGNORÉ, jamais filtré à contresens.
-  const zkValide = zk && zones.some((z) => z.id === zk && z.parent_id === zd) ? zk : undefined;
-  const zqValide = zq && zones.some((z) => z.id === zq && z.parent_id === zkValide) ? zq : undefined;
-  const zoneId = zqValide || zkValide || zd || undefined;
-
-  // Le second niveau se résout AVANT la requête catalogue : il la restreint.
-  const productIds = sous ? await productIdsInCategory(sous) : null;
-  const { items: products, hasMore, total, totalExact } = await getPublishedProductsPage({
-    q,
-    category: activeCat,
-    kind: selection?.kind,
-    page,
-    productIds: productIds ?? undefined,
-    zoneId, minPrice, maxPrice, sort,
-  });
+  const { productIds, zkValide, zqValide, zoneId, resultats } = lot;
+  const { items: products, hasMore, total, totalExact } = resultats;
 
   // Les trois étages du sélecteur, depuis la même liste (34 lignes au
   // seed) : les komin du depatman choisi, les katye de la komin choisie.
@@ -120,12 +128,6 @@ export default async function CataloguePage({
     ? zones.filter((z) => z.level === "katye" && z.parent_id === zkValide)
     : [];
   const zoneActive = zoneId ? zones.find((z) => z.id === zoneId) : undefined;
-  // Zone mémorisée par l'acheteur (cookie `zabelie_zone`, docs/77 §11) : jamais appliquée d'office, seulement proposée.
-  const maZone = zones.length ? await lireZoneAcheteur(zones) : null;
-  // Rayons fins du département actif. Vide hors département, et vide tant
-  // qu'aucun produit publié n'y est rangé (V-13 : jamais un rayon désert).
-  const facettes =
-    activeCat !== "Tout" ? await getCategoryFacets(activeCat, lang, selection?.kind) : [];
 
   // ── Couches 2 et 3 du capteur de demande (lot S) ─────────────────────────
   // Ordre voulu : la recherche littérale d'abord, le rattrapage ensuite, le

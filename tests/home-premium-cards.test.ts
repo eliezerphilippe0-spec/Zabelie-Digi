@@ -68,7 +68,8 @@ test("C5 — fondu à l'arrivée : VISIBLE par défaut, masquée seulement si pa
   assert.match(img, /const \[masquee, setMasquee\] = useState\(false\);/);
   assert.match(img, /if \(img && !img\.complete\) setMasquee\(true\);/);
   assert.match(img, /onLoad=\{\(\) => setMasquee\(false\)\}/);
-  assert.match(img, /style=\{\{ opacity: masquee \? 0 : 1, transitionDuration: "var\(--motion-base\)" \}\}/);
+  assert.match(img, /if \(priority\) return;\s*if \(img && !img\.complete\) setMasquee\(true\);/);
+  assert.match(img, /style=\{\{ opacity: !priority && masquee \? 0 : 1, transitionDuration: priority \? "0ms" : "var\(--motion-base\)" \}\}/);
 });
 
 test("C6 — la première image est prioritaire, les autres sont différées et décodées hors du fil principal", () => {

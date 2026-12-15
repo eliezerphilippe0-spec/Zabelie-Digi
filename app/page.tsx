@@ -41,7 +41,7 @@ import { IDENTITE } from "@/lib/policy-privacy";
 import { isDownloadable, isService } from "@/lib/product-kind";
 import type { ProductCardLabels } from "@/components/product-card";
 import { siteUrl } from "@/lib/site-url";
-import { allocateHomeRows, catalogueDemarre, classesRangee, preuveVendeurs, rangeeRubriquesVisible, rangeeVisible, titreSelection, vendeursAffichables } from "@/lib/home-sections";
+import { allocateHomeRows, catalogueDemarre, classesRangee, preuveVendeurs, rangeeRubriquesVisible, rangeeVisible, SEUIL_VENDEURS, titreSelection, vendeursAffichables } from "@/lib/home-sections";
 import { TitreAccent } from "@/components/titre-accent";
 import { offresFlashVitrine, type FlashVitrine } from "@/lib/flash";
 import { VentesFlash } from "@/components/ventes-flash";
@@ -83,6 +83,7 @@ function HomeRow({
   items,
   cardLabels,
   primary = false,
+  premiereImage = false,
   subtitle,
   guide,
   discovery,
@@ -94,6 +95,7 @@ function HomeRow({
   items: ProductView[];
   cardLabels: ProductCardLabels;
   primary?: boolean;
+  premiereImage?: boolean;
   subtitle?: string;
   guide?: string;
   discovery: boolean;
@@ -112,7 +114,7 @@ function HomeRow({
       </div>
       <div className={`mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 ${primary && items.length < 4 ? "lg:max-w-3xl" : "md:grid-cols-4 lg:grid-cols-6"}`}>
         {items.map((p) => (
-          <ProductCard discovery={discovery} key={p.slug} product={p} labels={cardLabels} priority={primary && items.length === 1} single={primary && items.length === 1} />
+          <ProductCard discovery={discovery} key={p.slug} product={p} labels={cardLabels} priority={premiereImage && p === items[0]} single={primary && items.length === 1} />
         ))}
       </div>
       {subtitle && guide && <div className="home-sell mt-3 flex flex-wrap items-center gap-x-3 text-sm text-mist">
@@ -165,7 +167,7 @@ export default async function HomePage() {
   // L'accueil part en HTML complet. Charger en parallèle le menu que SiteNav
   // relira dans le cache React de cette requête, le barème et les offres.
   const langue = getLang();
-  const [catalogue, lang, ventesPayees, zones, discovery] = await Promise.all([
+  const [catalogue, lang, zones, discovery] = await Promise.all([
     // getPublishedProducts lève en cas d'erreur Supabase (BL-116) ; l'accueil
     // distingue une panne du catalogue réellement vide.
     getPublishedProducts().then(lot => chargerSelection(lot, vendeur => getPublishedProducts(undefined, vendeur))).catch(() => {
@@ -173,7 +175,6 @@ export default async function HomePage() {
       return null;
     }),
     langue,
-    produitsAvecVentePayee(),
     isSupabaseConfigured() ? getZonesActives().catch(() => []) : [],
     isSupabaseConfigured() ? pricingClient().then(readSellerPricing).then(Boolean) : false,
     langue.then(getMenuRayons),
@@ -186,9 +187,13 @@ export default async function HomePage() {
   const decouverte = decouverteCopy(lang);
   const reelles = catalogue?.filter(p => !estOffreEssai(p.slug)) ?? [];
   const products = reelles.length ? reelles : catalogue ?? [];
-  const [flash, conditions] = await Promise.all([
+  // Le classement ne peut pas s'afficher en dessous du seuil de vendeurs,
+  // même si chaque vendeur a réalisé une vente. Éviter alors cette lecture.
+  const nbVendeurs = new Set(products.map(p => p.creatorId).filter(Boolean)).size;
+  const [flash, conditions, ventesPayees] = await Promise.all([
     ventesFlashAccueil(reelles),
     reelles.length > 1 ? getProductCommitments(reelles.filter(p => !isDownloadable(p.kind)).map(p => p.id)) : null,
+    nbVendeurs >= SEUIL_VENDEURS ? produitsAvecVentePayee() : new Map<string, number>(),
   ]);
   const vitrine = selonFraicheur(products, conditions);
   const categories = [...new Set(products.map((p) => p.category).filter(Boolean))].slice(0, 6);
@@ -397,7 +402,7 @@ export default async function HomePage() {
         <VentesFlash lang={lang} offres={flash} produits={products} discovery={discovery} />
         {principaux.length > 0 && (
           <div className="home-premier-ecran">
-            <HomeRow primary title={t(lang, titreSelection(principaux))} discovery={discovery} subtitle={t(lang, demarre ? "home.selection.opening" : "home.selection.sub")} guide={demarre ? t(lang, "home.how.buy") : undefined} more={t(lang, "home.all")} items={principaux} cardLabels={cardLabels} />
+            <HomeRow primary title={t(lang, titreSelection(principaux))} premiereImage={!featured?.coverUrl} discovery={discovery} subtitle={t(lang, demarre ? "home.selection.opening" : "home.selection.sub")} guide={demarre ? t(lang, "home.how.buy") : undefined} more={t(lang, "home.all")} items={principaux} cardLabels={cardLabels} />
           </div>
         )}
         {newest.length > 0 && (

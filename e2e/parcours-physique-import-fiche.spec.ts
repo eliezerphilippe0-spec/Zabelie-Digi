@@ -61,26 +61,42 @@ test("une saisie existante n'est remplacée qu'avec l'accord du vendeur ; un ref
   await page.goto("/vendre/physique");
   const bloc = page.locator("[data-import-fiche]");
   const titre = page.getByRole("textbox", { name: "Titre", exact: true });
+  const importer = bloc.getByRole("button", { name: t("fr", "import.cta"), exact: true });
+
+  // Le dialogue arrive après la réponse HTTP. Le titre inchangé et l'absence
+  // de statut sont déjà vrais avant cette réponse et ne prouvent pas un refus.
+  async function importerAvecConfirmation(choix: "refuser" | "accepter") {
+    await Promise.all([
+      page.waitForEvent("dialog").then(async (dialogue) => {
+        if (choix === "refuser") await dialogue.dismiss();
+        else await dialogue.accept();
+        expect(dialogue.type()).toBe("confirm");
+        expect(dialogue.message()).toBe(t("fr", "import.replace"));
+      }),
+      importer.click(),
+    ]);
+    await expect(importer).toBeEnabled();
+  }
+
   await titre.fill("Mon titre à moi");
 
   // Refus de remplacer : le titre saisi reste, et rien n'annonce un import.
-  page.once("dialog", (d) => { expect(d.message()).toBe(t("fr", "import.replace")); void d.dismiss(); });
   await bloc.getByRole("textbox", { name: t("fr", "import.url"), exact: true }).fill("https://boutique.ht/sak-kwi");
-  await bloc.getByRole("button", { name: t("fr", "import.cta"), exact: true }).click();
+  await importerAvecConfirmation("refuser");
   await expect(titre).toHaveValue("Mon titre à moi");
   await expect(bloc.getByRole("status")).toHaveCount(0);
 
   // Accord : le texte importé prend la place.
-  page.once("dialog", (d) => void d.accept());
-  await bloc.getByRole("button", { name: t("fr", "import.cta"), exact: true }).click();
+  await importerAvecConfirmation("accepter");
   await expect(titre).toHaveValue(FICHE.titre);
+  await expect(bloc.getByRole("status")).toHaveText(t("fr", "import.done").replace("{host}", FICHE.hote));
 
   // Refus du serveur : son message, traduit, s'affiche ; le formulaire ne change pas.
   await page.unroute("**/api/products/import");
   await simuler(page, { status: 502, corps: { error: t("fr", "api.import.unreachable") } });
-  page.once("dialog", (d) => void d.accept());
-  await bloc.getByRole("button", { name: t("fr", "import.cta"), exact: true }).click();
+  await importer.click();
   await expect(bloc.getByRole("alert")).toHaveText(t("fr", "api.import.unreachable"));
+  await expect(bloc.getByRole("status")).toHaveCount(0);
   await expect(titre).toHaveValue(FICHE.titre);
 });
 

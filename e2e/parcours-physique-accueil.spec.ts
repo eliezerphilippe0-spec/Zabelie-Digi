@@ -3,6 +3,22 @@ import { randomUUID } from "node:crypto";
 import { OFFLINE_KEY } from "../lib/marketplace-offline";
 
 // La base simulée du projet physique contient une seule offre publiée.
+test.describe("première carte sur connexion lente", () => {
+  test.use({ javaScriptEnabled: false, viewport: { width: 360, height: 640 } });
+  for (const route of ["/", "/catalogue"]) {
+    test(`${route} sert la photo prioritaire visible dès le HTML`, async ({ page }) => {
+      await page.goto(route);
+      const photo = page.locator("main [data-product-card] img").first();
+      await expect(photo).toHaveAttribute("loading", "eager");
+      await expect(photo).toHaveAttribute("fetchpriority", "high");
+      await expect(photo).toHaveCSS("opacity", "1");
+      await expect(photo).toHaveCSS("transition-duration", "0s");
+      await expect(photo).toBeInViewport();
+      expect(await photo.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    });
+  }
+});
+
 for (const viewport of [
   { width: 360, height: 800 }, { width: 390, height: 844 }, { width: 412, height: 915 },
   { width: 1280, height: 720 }, { width: 1440, height: 1000 },
