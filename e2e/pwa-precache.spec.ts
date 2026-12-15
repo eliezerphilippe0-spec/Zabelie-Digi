@@ -28,4 +28,20 @@ test("la première ouverture hors ligne fonctionne avec le seul précache", asyn
   ].filter(Boolean).map(url => new URL(url).pathname).filter(path => path.startsWith("/_next/static/")));
   expect(ressources.some(path => path.endsWith(".css"))).toBe(true);
   expect(ressources.filter(path => !chemins.includes(path))).toEqual([]);
+
+  // En production, le HTML et le chargeur webpack de Vercel ajoutent
+  // ?dpl=… aux fichiers. Le manifeste local ne porte pas ce paramètre.
+  const absents = await page.evaluate(async fichiers => {
+    const manquants: string[] = [];
+    for (const fichier of fichiers) {
+      try {
+        const rep = await fetch(fichier + "?dpl=dpl_test");
+        if (!rep.ok || !(await rep.blob()).size) manquants.push(fichier);
+      } catch {
+        manquants.push(fichier);
+      }
+    }
+    return manquants;
+  }, chemins.filter(path => path.startsWith("/_next/static/")));
+  expect(absents).toEqual([]);
 });
