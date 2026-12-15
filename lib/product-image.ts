@@ -16,11 +16,13 @@
  * activées, l'endpoint `render/image` répond en erreur et les photos ne
  * s'afficheraient plus — donc **désactivé par défaut** et gouverné par
  * `NEXT_PUBLIC_SUPABASE_IMAGE_TRANSFORM`. Sans la variable, on sert l'URL
- * d'origine : plus lourd, mais jamais cassé. Vérifier le plan, puis activer
- * (cf. `OPS_TODO.md`).
+ * d'origine. Pour les cartes, `lib/photo-carte.ts` peut en plus proposer des
+ * vignettes via Next lorsque la couverture est publique et du même projet.
  */
 
 const ENABLED = process.env.NEXT_PUBLIC_SUPABASE_IMAGE_TRANSFORM === "1";
+
+export const TAILLES_CARTE = "(max-width: 639px) 45vw, (max-width: 1023px) 30vw, 240px";
 
 export function photosCarte(url: string | null) {
   if (!url || coverUrlAt(url, 320) === url) return undefined;

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ProductView } from "@/lib/products";
 import { pickByKind } from "@/lib/product-kind";
-import { coverUrlAt, COVER_WIDTHS, photosCarte } from "@/lib/product-image";
+import { coverUrlAt, COVER_WIDTHS } from "@/lib/product-image";
+import { vignettesCarte } from "@/lib/photo-carte";
 import { EtatOffre } from "@/components/etat-offre";
 import { estSingulier, type Lang } from "@/lib/i18n";
 import { titreCarte } from "@/lib/home-sections";
@@ -96,14 +97,14 @@ export function ProductCard({
   return (
     <Link
       href={discovery ? `/decouvrir/${product.slug}` : `/produit/${product.slug}`}
-      prefetch={discovery ? false : undefined}
+      prefetch={false}
       data-product-card={boutique ? "shop" : single ? "single" : "grid"}
       className={boutique
         ? "group grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-4 rounded-card border border-line bg-surface p-4 transition hover:border-accent active:scale-[0.99] sm:grid-cols-[8rem_minmax(0,1fr)]"
         : "group flex flex-col overflow-hidden rounded-card border border-line bg-surface transition active:scale-[0.97]"}
     >
       <div className={`relative aspect-square w-full overflow-hidden bg-line ${boutique ? "rounded-lg" : ""}`} data-card-media={cover ? "photo" : "empty"}>
-        {cover && <CardImage src={cover} srcSet={photosCarte(product.coverUrl)} priority={priority} alt={titre} size={COVER_WIDTHS.card} />}
+        {cover && <CardImage src={cover} srcSet={vignettesCarte(product.coverUrl)} priority={priority} alt={titre} size={COVER_WIDTHS.card} />}
         {!cover && labels.photoMissing && (
           <div className="flex h-full min-w-0 flex-col items-center justify-center gap-2 bg-ink-soft px-2 text-center text-xs text-mist">
             {type && <svg className={boutique ? "icone size-6" : "icone size-12"} viewBox="0 0 48 48" aria-hidden="true" focusable="false">

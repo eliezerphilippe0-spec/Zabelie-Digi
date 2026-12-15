@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { TAILLES_CARTE } from "@/lib/product-image";
 
 /**
  * IMAGE DE CARTE — carrée, différée, fondue à l'arrivée (brief §4.4, §3.3).
@@ -33,19 +34,25 @@ export function CardImage({ src, alt, size, priority, srcSet }: {
 }) {
   const ref = useRef<HTMLImageElement>(null);
   const [masquee, setMasquee] = useState(false);
+  const [echec, setEchec] = useState<string>();
+  const variantes = echec === src ? undefined : srcSet;
 
   useEffect(() => {
     const img = ref.current;
+    // Une vignette en erreur avant l'hydratation doit aussi retrouver
+    // l'original. Le premier visuel ne doit jamais attendre le fondu.
+    if (img?.complete && !img.naturalWidth && variantes) setEchec(src);
+    if (priority) return;
     if (img && !img.complete) setMasquee(true);
-  }, []);
+  }, [priority, src, variantes]);
 
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       ref={ref}
       src={src}
-      srcSet={srcSet}
-      sizes={srcSet ? "(max-width: 639px) 45vw, (max-width: 1023px) 30vw, 240px" : undefined}
+      srcSet={variantes}
+      sizes={variantes ? TAILLES_CARTE : undefined}
       alt={alt}
       width={size}
       height={size}
@@ -53,8 +60,12 @@ export function CardImage({ src, alt, size, priority, srcSet }: {
       fetchPriority={priority ? "high" : "auto"}
       decoding="async"
       onLoad={() => setMasquee(false)}
+      onError={() => {
+        if (variantes) setEchec(src);
+        else setMasquee(false);
+      }}
       className="absolute inset-0 h-full w-full object-cover transition-opacity"
-      style={{ opacity: masquee ? 0 : 1, transitionDuration: "var(--motion-base)" }}
+      style={{ opacity: !priority && masquee ? 0 : 1, transitionDuration: priority ? "0ms" : "var(--motion-base)" }}
     />
   );
 }
