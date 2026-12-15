@@ -207,7 +207,7 @@ export async function SiteNav({ activeHref, searchContext, searchPending = false
               libellé reste lu sous `lg` (`sr-only`). */}
           {(
             <Link
-              href="/panier"
+              href="/panier" prefetch={false}
               className="relative hidden min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl lg:px-2 text-on-chrome transition hover:bg-on-chrome/10 md:inline-flex"
             >
               <Icone taille={24}>
@@ -225,7 +225,7 @@ export async function SiteNav({ activeHref, searchContext, searchPending = false
             </Link>
           )}
 
-          <Link href="/mes-achats" className="hidden min-h-11 shrink-0 items-center gap-2 rounded-xl px-2 text-sm font-semibold hover:bg-on-chrome/10 lg:inline-flex">
+          <Link href="/mes-achats" prefetch={false} className="hidden min-h-11 shrink-0 items-center gap-2 rounded-xl px-2 text-sm font-semibold hover:bg-on-chrome/10 lg:inline-flex">
             <Icone taille={24}>
               <path d="m3.5 7 8.5-4 8.5 4v10L12 21l-8.5-4zM3.5 7 12 11l8.5-4M12 11v10M8 5l8.5 4v3" />
             </Icone>

@@ -74,6 +74,20 @@ header.marketplace-header > div .marketplace-header-row {
   .marketplace-header-search { order: 0; flex-basis: auto; margin-right: --spacing(2); }
 }
 
+/* Sur une fiche en paysage, garder la recherche et les commandes sur
+   une seule ligne. Sous 48rem la barre du bas donne accès aux catégories. */
+@media (width >= 35rem) and (height < 30rem) {
+  .page-fiche header.marketplace-header .annonce { display: none; }
+  .page-fiche header.marketplace-header > div .marketplace-header-row {
+    flex-wrap: nowrap;
+    padding-block: --spacing(1);
+  }
+  .page-fiche .marketplace-header-search { order: 0; flex-basis: auto; }
+}
+@media (35rem <= width < 48rem) and (height < 30rem) {
+  .page-fiche header.marketplace-header .menu-rubriques { display: none; }
+}
+
 /* Menus anchored to their trigger, with every item reachable on short screens. */
 .header-menu-panel {
   max-width: calc(100vw - 24px);

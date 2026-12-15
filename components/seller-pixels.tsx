@@ -37,9 +37,15 @@ export function SellerPixels({ ids, evenement, labels }: { ids: IdsPixels; evene
 
   const demander = consentement === "inconnu";
   if (!demander) return null;
+  // Sur la fiche, le rappel précède le bandeau lorsqu'il est visible.
+  // Sa hauteur inclut le bouton compact (11), les marges internes (2 × 1,5) et le filet.
   return (
     <div role="dialog" aria-live="polite" aria-label={labels.privacy} data-bandeau-pixels
-      className="fixed inset-x-3 bottom-3 z-(--z-modal) mx-auto max-w-lg rounded-xl border border-line bg-surface p-4 text-sm shadow-lg">
+      className="fixed inset-x-3 z-(--z-modal) mx-auto max-w-lg rounded-xl border border-line bg-surface p-4 text-sm shadow-lg
+        max-md:[.rappel-achat+&]:[--pixels-rappel:calc(--spacing(14)+1px)]
+        [--pixels-bas:calc(var(--barre-nav-h,env(safe-area-inset-bottom,0px))+var(--pixels-rappel,0px)+--spacing(3))]
+        bottom-(--pixels-bas) max-h-[calc(100dvh-var(--pixels-bas)-env(safe-area-inset-top,0px)-var(--spacing)*3)]
+        overflow-y-auto overscroll-contain">
       <p className="text-cloud">{labels.text} <Link href="/confidentialite#traceurs" className="underline">{labels.privacy}</Link></p>
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         <button type="button" onClick={() => choisir(false)} className="bouton bouton-secondaire bouton-compact">{labels.refuse}</button>

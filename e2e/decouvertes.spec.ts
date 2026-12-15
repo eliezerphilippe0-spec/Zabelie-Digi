@@ -3,6 +3,33 @@ import { decouverteCopy } from "../lib/decouvertes-copy";
 import { OFFLINE_KEY } from "../lib/marketplace-offline";
 
 const c = decouverteCopy("fr");
+test("les suggestions défilent au-dessus du clavier et retrouvent leur hauteur à sa fermeture", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto("/", { waitUntil: "networkidle" });
+  const champ = page.locator("header input[name=q]");
+  const nav = page.getByRole("navigation", { name: c.search });
+  await champ.fill("lightroom");
+  const lien = nav.getByRole("link").first();
+  await expect(lien).toBeVisible();
+  const bas = () => nav.evaluate(el => Math.ceil(el.getBoundingClientRect().bottom));
+  const initial = await bas();
+  // Le clavier réduit la fenêtre visuelle sans redimensionner la page.
+  const hauteur = initial - 20;
+  await page.evaluate(h => {
+    Object.defineProperty(window.visualViewport, "height", { configurable: true, value: h });
+    window.visualViewport!.dispatchEvent(new Event("resize"));
+  }, hauteur);
+  await expect.poll(bas).toBeLessThanOrEqual(hauteur);
+  expect(await nav.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+  await lien.focus();
+  await expect(lien).toBeFocused();
+  await page.evaluate(() => {
+    Reflect.deleteProperty(window.visualViewport!, "height");
+    window.visualViewport!.dispatchEvent(new Event("resize"));
+  });
+  await expect.poll(bas).toBe(initial);
+});
+
 test("suggestions de produits au clavier et fermeture par Échap", async ({ page }) => {
   await page.setViewportSize({width:360, height:800});
   await page.goto("/", {waitUntil:"networkidle"});

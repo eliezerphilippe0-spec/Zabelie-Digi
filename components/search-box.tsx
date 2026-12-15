@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Icone } from "@/components/icone";
 import { Prix } from "@/components/prix";
@@ -63,6 +63,7 @@ export function SearchBox({
   const [saisie, setSaisie] = useState(initialQuery);
   const [ouvert, setOuvert] = useState(false);
   const groupeId = useId();
+  const menu = useRef<HTMLElement>(null);
 
   const suggestions = useMemo(() => {
     const q = cleMot(saisie);
@@ -71,6 +72,37 @@ export function SearchBox({
   }, [saisie, items]);
   const pistes = useMemo(() => ouvert && offres ? suggerer(saisie, offres) : [], [ouvert, saisie, offres]);
   const visible = ouvert && !pending && (suggestions.length > 0 || pistes.length > 0);
+
+  // Le clavier peut masquer le bas de la page sans modifier 100dvh.
+  // Le menu reste défilable dans l'espace réellement visible sous le champ.
+  useEffect(() => {
+    const liste = menu.current;
+    const vue = window.visualViewport;
+    if (!visible || !liste || !vue) return;
+    const barre = document.querySelector<HTMLElement>(".barre-nav");
+    let frame = 0;
+    function ajuster() {
+      frame = 0;
+      if (!liste || !vue) return;
+      const bas = vue.offsetTop + vue.height;
+      const limite = barre?.offsetHeight ? Math.min(bas, barre.getBoundingClientRect().top) : bas;
+      const place = Math.floor(limite - liste.getBoundingClientRect().top - 4);
+      liste.style.maxHeight = `min(55dvh, ${Math.max(44, place)}px)`;
+    }
+    function planifier() {
+      if (!frame) frame = requestAnimationFrame(ajuster);
+    }
+    ajuster();
+    vue.addEventListener("resize", planifier);
+    vue.addEventListener("scroll", planifier);
+    window.addEventListener("scroll", planifier, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      vue.removeEventListener("resize", planifier);
+      vue.removeEventListener("scroll", planifier);
+      window.removeEventListener("scroll", planifier);
+    };
+  }, [visible]);
 
   return (
     <div className={`relative min-w-0 flex-1 ${variant === "header" ? "marketplace-header-search" : ""}`}
@@ -133,9 +165,10 @@ export function SearchBox({
 
       {visible && (
         <nav
+          ref={menu}
           id={groupeId}
           aria-label={pistes.length ? offresLabel : suggestionsLabel}
-          className="absolute inset-x-0 top-full z-(--z-drawer) mt-1 max-h-[55dvh] overflow-y-auto rounded-xl border border-line bg-surface p-2 text-cloud shadow-lg"
+          className="absolute inset-x-0 top-full z-(--z-drawer) mt-1 max-h-[55dvh] overflow-y-auto overscroll-contain rounded-xl border border-line bg-surface p-2 text-cloud shadow-lg"
         >
           {pistes.length > 0 && <p className="px-2 pb-1 text-xs font-semibold text-mist">{offresLabel}</p>}
           {pistes.map(p => <Link key={p.href} href={p.href} prefetch={false}

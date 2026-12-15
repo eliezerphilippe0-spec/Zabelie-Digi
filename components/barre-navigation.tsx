@@ -68,13 +68,13 @@ export function BarreNavigation({
     <nav ref={ref} aria-label={libelles.nav} className="barre-nav md:hidden">
       <ul className="barre-nav-liste">
         <li>
-          <Link href="/" aria-current={actif("/") ? "page" : undefined} className="barre-nav-lien">
+          <Link href="/" aria-current={actif("/") ? "page" : undefined} prefetch={false} className="barre-nav-lien">
             <Icone taille={24}><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z" /></Icone>
             <span className="barre-nav-libelle">{libelles.accueil}</span>
           </Link>
         </li>
         <li>
-          <Link href="/categories" aria-current={actif("/categories") ? "page" : undefined} className="barre-nav-lien">
+          <Link href="/categories" aria-current={actif("/categories") ? "page" : undefined} prefetch={false} className="barre-nav-lien">
             <Icone taille={24}>
               <rect x="4" y="4" width="7" height="7" rx="1" />
               <rect x="13" y="4" width="7" height="7" rx="1" />
@@ -87,7 +87,7 @@ export function BarreNavigation({
         <li>
           <Link
             href="/panier"
-            aria-current={actif("/panier") ? "page" : undefined}
+            aria-current={actif("/panier") ? "page" : undefined} prefetch={false}
             className="barre-nav-lien relative"
           >
             <Icone taille={24}>
