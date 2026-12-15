@@ -66,6 +66,16 @@ const reglesSansCache = CHEMINS_JAMAIS_CACHES.map((c) => ({
 
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
+  precacheOptions: {
+    // En production, Vercel ajoute sa version aux URL du HTML et du
+    // chargeur JS. L'empreinte du fichier suffit à retrouver sa copie.
+    urlManipulation: ({ url }) => {
+      if (url.origin !== self.location.origin || !url.pathname.startsWith("/_next/static/") || !url.searchParams.has("dpl")) return [];
+      const fichier = new URL(url.href);
+      fichier.searchParams.delete("dpl");
+      return [fichier];
+    },
+  },
   // Voir « discipline de version » ci-dessus. Ne pas activer sans relire §3.
   skipWaiting: false,
   clientsClaim: false,
