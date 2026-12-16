@@ -1,13 +1,20 @@
-import { test, expect, type BrowserContext, type APIRequestContext } from "@playwright/test";
+import { test, expect, type BrowserContext, type APIRequestContext, type Page } from "@playwright/test";
 
 const STUB = "http://127.0.0.1:15422";
 async function signIn(context: BrowserContext, config: Record<string, unknown> = {}) {
   const response = await context.request.post(`${STUB}/__setup`, { data: config });
-  const { cookie } = await response.json();
+  expect(response.ok()).toBe(true);
+  const { cookie, code }: { cookie: string; code: string } = await response.json();
   await context.addCookies([{ name: "sb-127-auth-token", value: cookie, url: "http://127.0.0.1:3002" }]);
+  return code;
 }
-async function code(request: APIRequestContext) {
-  return (await (await request.get(`${STUB}/__code`)).json()).code as string;
+async function submitCode(page: Page, code: string) {
+  const field = page.getByLabel("Code à six chiffres");
+  const submit = page.getByRole("button", { name: "Vérifier et accéder" });
+  await expect(field).toBeEditable();
+  await field.fill(code);
+  await expect(submit).toBeEnabled();
+  await submit.click();
 }
 async function denied(request: APIRequestContext) {
   expect((await request.get("/api/admin/menu-counts")).status()).toBe(403);
@@ -24,18 +31,18 @@ test("anonyme : connexion exigée et API administrateur fermées", async ({ page
 
 test("première activation : code incorrect refusé, puis session MFA persistée", async ({ page, context }) => {
   const request = context.request;
-  await signIn(context);
+  const code = await signIn(context);
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/securite$/);
   await denied(request);
   await page.getByRole("button", { name: "Configurer la double authentification" }).click();
   await expect(page.getByRole("img", { name: /Scanne/ })).toBeVisible();
-  await page.getByLabel("Code à six chiffres").fill("000000");
-  await page.getByRole("button", { name: "Vérifier et accéder" }).click();
+  // Changer un chiffre garantit un refus, même si le code débute par zéro.
+  const incorrect = (code[0] === "0" ? "1" : "0") + code.slice(1);
+  await submitCode(page, incorrect);
   await expect(page.locator("#mfa-error")).toBeVisible();
   await denied(request);
-  await page.getByLabel("Code à six chiffres").fill(await code(request));
-  await page.getByRole("button", { name: "Vérifier et accéder" }).click();
+  await submitCode(page, code);
   await expect(page).toHaveURL(/\/admin$/);
   expect((await request.get("/api/admin/menu-counts")).status()).toBe(200);
   await page.reload();
@@ -44,25 +51,22 @@ test("première activation : code incorrect refusé, puis session MFA persistée
 
 test("compte déjà protégé : challenge requis sans nouvelle clé", async ({ page, context }) => {
   const request = context.request;
-  await signIn(context, { verified: true });
+  const code = await signIn(context, { verified: true });
   await page.goto("/securite");
+  expect((await request.get("/api/admin/menu-counts")).status()).toBe(403);
   await expect(page.getByLabel("Code à six chiffres")).toBeVisible();
   await expect(page.getByRole("button", { name: "Configurer" })).toHaveCount(0);
-  await page.getByLabel("Code à six chiffres").fill(await code(request));
-  await page.getByRole("button", { name: "Vérifier et accéder" }).click();
+  await submitCode(page, code);
   await expect(page).toHaveURL(/\/admin$/);
+  expect((await request.get("/api/admin/menu-counts")).status()).toBe(200);
 });
 
 test("essayage virtuel : la page d'administration après la double authentification, sans rien écrire", async ({ page, context }) => {
-  const request = context.request;
-  await signIn(context, { verified: true });
+  const code = await signIn(context, { verified: true });
   await page.goto("/admin/essayage");
   await expect(page).toHaveURL(/\/securite/);
-  // Même entrée que « compte déjà protégé » : le champ prêt, puis le code.
   await page.goto("/securite");
-  await expect(page.getByLabel("Code à six chiffres")).toBeVisible();
-  await page.getByLabel("Code à six chiffres").fill(await code(request));
-  await page.getByRole("button", { name: "Vérifier et accéder" }).click();
+  await submitCode(page, code);
   await expect(page).toHaveURL(/\/admin$/);
   await page.goto("/admin/essayage");
   await expect(page.getByRole("heading", { level: 1, name: "Essayage virtuel" })).toBeVisible();
