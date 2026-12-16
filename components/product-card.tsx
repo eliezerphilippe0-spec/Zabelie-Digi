@@ -63,6 +63,7 @@ export function ProductCard({
   boutique = false,
   single = false,
   priority = false,
+  decoding,
   labels = FALLBACK_LABELS,
 }: {
   product: ProductView;
@@ -70,6 +71,7 @@ export function ProductCard({
   boutique?: boolean;
   single?: boolean;
   priority?: boolean;
+  decoding?: "sync" | "async";
   labels?: ProductCardLabels;
 }) {
   const cover = coverUrlAt(product.coverUrl, COVER_WIDTHS.card);
@@ -104,7 +106,7 @@ export function ProductCard({
         : "group flex flex-col overflow-hidden rounded-card border border-line bg-surface transition active:scale-[0.97]"}
     >
       <div className={`relative aspect-square w-full overflow-hidden bg-line ${boutique ? "rounded-lg" : ""}`} data-card-media={cover ? "photo" : "empty"}>
-        {cover && <CardImage src={cover} srcSet={vignettesCarte(product.coverUrl)} priority={priority} alt={titre} size={COVER_WIDTHS.card} />}
+        {cover && <CardImage src={cover} srcSet={vignettesCarte(product.coverUrl)} priority={priority} decoding={decoding} alt={titre} size={COVER_WIDTHS.card} />}
         {!cover && labels.photoMissing && (
           <div className="flex h-full min-w-0 flex-col items-center justify-center gap-2 bg-ink-soft px-2 text-center text-xs text-mist">
             {type && <svg className={boutique ? "icone size-6" : "icone size-12"} viewBox="0 0 48 48" aria-hidden="true" focusable="false">

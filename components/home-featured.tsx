@@ -18,7 +18,7 @@ export function HomeFeatured({ lang, product, label, cta, missing, fallback, dis
   return (
     <Link href={`${discovery ? "/decouvrir" : "/produit"}/${product.slug}`} prefetch={false} className="home-featured">
       <div className="home-featured-media">
-        {cover ? <CardImage src={cover} priority srcSet={vignettesCarte(product.coverUrl)} alt={title} size={COVER_WIDTHS.card} /> : (
+        {cover ? <CardImage src={cover} priority decoding="sync" srcSet={vignettesCarte(product.coverUrl)} alt={title} size={COVER_WIDTHS.card} /> : (
           <div className="home-photo-empty">
             <svg className="icone" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M12 16h24l3 25H9l3-25Z" /><path d="M18 17v-5a6 6 0 0 1 12 0v5" /></svg>
             <span>{missing}</span>

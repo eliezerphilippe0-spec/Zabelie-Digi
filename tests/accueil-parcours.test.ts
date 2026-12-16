@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chargerSelection, varierVendeurs } from "../lib/home-sourcing";
 import { destinationsAccueil } from "../lib/home-destinations";
+import { destinationActive, liensDestination } from "../lib/destination-visite";
 import type { Zone } from "../lib/zones";
 
 const offre = (id: string, creatorId: string | null) => ({ id, creatorId });
@@ -46,8 +47,21 @@ test("le raccourci de commune utilise ses parents actifs et le parcours proche r
   assert.equal(choices[0].label, "kr nord");
   assert.equal(choices[0].communes[0].label, "kr okap");
   assert.deepEqual(choices[1].communes, []);
-  assert.equal(choices[0].communes[0].href, "/catalogue?zd=nord&zk=okap");
-  assert.equal(choices[0].communes[0].proche, "/catalogue?univers=objets&zd=nord&zk=okap");
-  assert.equal(choices[1].proche, "/catalogue?univers=objets&zd=sud");
+  assert.deepEqual(choices[0].communes, [{ id: "okap", label: "kr okap" }]);
+  assert.doesNotMatch(JSON.stringify(choices), /\/catalogue/);
+  const lieu = liensDestination(choices, "okap");
+  assert.equal(lieu?.href, "/catalogue?zd=nord&zk=okap");
+  assert.equal(lieu?.proche, "/catalogue?univers=objets&zd=nord&zk=okap");
+  assert.equal(liensDestination(choices, "sud")?.proche, "/catalogue?univers=objets&zd=sud");
   assert.deepEqual(destinationsAccueil([], "fr"), []);
+});
+
+test("l’accueil ne rétablit que des liens canoniques vers des zones encore actives", () => {
+  const zones = [{ id: "nord", label: "Nord", communes: [{ id: "okap", label: "Cap-Haïtien" }] }];
+  assert.equal(destinationActive(zones, "/catalogue?zd=nord")?.id, "nord");
+  assert.equal(destinationActive(zones, "/catalogue?zd=nord&zk=okap")?.id, "okap");
+  for (const lien of ["", "/catalogue?zd=sud&zk=okap", "/catalogue?zd=nord&zk=ancien",
+    "/catalogue?zd=nord&zd=sud", "https://exemple.test/catalogue?zd=nord", "/catalogue?zd=nord&q=non"]) {
+    assert.equal(destinationActive(zones, lien), undefined);
+  }
 });

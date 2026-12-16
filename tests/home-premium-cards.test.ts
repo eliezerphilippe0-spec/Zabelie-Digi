@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { CardImage } from "../components/card-image";
 
 /**
  * Accueil premium, Phase 4 — cartes produit, squelettes, mouvement (brief
@@ -75,7 +78,17 @@ test("C5 — fondu à l'arrivée : VISIBLE par défaut, masquée seulement si pa
 test("C6 — la première image est prioritaire, les autres sont différées et décodées hors du fil principal", () => {
   assert.match(img, /loading=\{priority \? "eager" : "lazy"\}/);
   assert.match(img, /fetchPriority=\{priority \? "high" : "auto"\}/);
-  assert.match(img, /decoding="async"/);
+});
+
+test("seule une vignette prioritaire explicitement demandée peut se décoder avec le premier écran", () => {
+  const variante = "/vignette.webp 384w";
+  const rendu = (priority: boolean, srcSet?: string, decoding?: "sync") =>
+    renderToStaticMarkup(createElement(CardImage, { priority, srcSet, decoding,
+      alt: "Couverture", src: "/original.webp", size: 640 }));
+  assert.match(rendu(true, variante, "sync"), /<img [^>]*decoding="sync"/);
+  assert.match(rendu(true, variante), /<img [^>]*decoding="async"/);
+  assert.match(rendu(false, variante, "sync"), /<img [^>]*decoding="async"/);
+  assert.match(rendu(true, undefined, "sync"), /<img [^>]*decoding="async"/);
 });
 
 test("C7 — mouvement : transitions par défaut sur les tokens, tap à 0,97, squelette pulsé", () => {

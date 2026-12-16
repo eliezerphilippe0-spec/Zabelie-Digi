@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CLE_DESTINATION, initial, lectureOnglet, type ChoixVisite } from "@/lib/destination-visite";
+import { CLE_DESTINATION, destinationActive, initial, lectureOnglet, liensDestination, type ChoixVisite } from "@/lib/destination-visite";
 import type { Departement } from "@/lib/home-destinations";
 import type { HomeCopy } from "@/lib/home-copy";
 import { Icone } from "@/components/icone";
@@ -11,7 +11,10 @@ import { Icone } from "@/components/icone";
 export function HomeDestination({ zones, labels, catalogue, guide, commune }: {
   zones: Departement[]; labels: HomeCopy; catalogue: string; guide: string; commune: string;
 }) {
-  const [visite, setVisite] = useState(initial);
+  // Le lien direct fonctionne dès le HTML. Réserver la place du sélecteur,
+  // puis monter ses options à la restauration de l'onglet, en une seule passe.
+  const [restauree, setVisite] = useState<ChoixVisite | null>(null);
+  const visite = restauree ?? initial;
   useEffect(() => {
     const restaurer = () => setVisite(lectureOnglet());
     restaurer();
@@ -26,9 +29,11 @@ export function HomeDestination({ zones, labels, catalogue, guide, commune }: {
   }
   const { proche } = visite;
   const choix = proche ? visite.ailleurs : visite.ici;
-  // Toujours reconstruire le lien à partir des zones actives du serveur.
-  const options = zones.flatMap(d => [d, ...d.communes]);
-  const destination = options.find(z => z.href === choix);
+  const destination = destinationActive(zones, choix);
+  function choisirLieu(id: string) {
+    const href = liensDestination(zones, id)?.href ?? "";
+    changer(proche ? { ailleurs: href } : { ici: href });
+  }
   const selectId = "home-commune";
   return (
     <div className="home-destination">
@@ -47,13 +52,13 @@ export function HomeDestination({ zones, labels, catalogue, guide, commune }: {
           <label className="home-locality" htmlFor={selectId}>
             <Icone taille={16}><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></Icone>
             <span className="sr-only">{labels.choose}</span>
-            <select className="champ" id={selectId} value={destination?.href ?? ""}
-              onChange={e => changer(proche ? { ailleurs: e.target.value } : { ici: e.target.value })}>
+            <select className="champ" id={selectId} disabled={!restauree} value={destination?.id ?? ""}
+              onChange={e => choisirLieu(e.target.value)}>
               <option value="">{commune}</option>
-              {zones.map(dep => (
-                <optgroup label={dep.label} key={dep.href}>
-                  <option value={dep.href}>{dep.label} · {labels.all}</option>
-                  {dep.communes.map(v => <option key={v.href} value={v.href}>{v.label}</option>)}
+              {restauree && zones.map(dep => (
+                <optgroup label={dep.label} key={dep.id}>
+                  <option value={dep.id}>{dep.label} · {labels.all}</option>
+                  {dep.communes.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}
                 </optgroup>
               ))}
             </select>

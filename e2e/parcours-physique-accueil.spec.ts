@@ -55,8 +55,17 @@ test("pour un proche, choisir la commune sans changer la zone de l’acheteur", 
     { name: "zabelie_zone", value: zones[0].id, domain: "127.0.0.1", path: "/", httpOnly: true },
   ]);
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto("/", { waitUntil: "networkidle" });
+  const reponse = await page.goto("/", { waitUntil: "networkidle" });
+  // Inspecter le HTML initial et le sélecteur interactif de la même visite.
+  const initial = await page.evaluate(html => {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const select = doc.querySelector<HTMLSelectElement>("#home-commune");
+    return [select?.disabled, select?.options.length, doc.querySelector(".home-destination-actions a")?.getAttribute("href")];
+  }, await reponse!.text());
+  expect(initial).toEqual([true, 1, "/catalogue"]);
   const choix = page.getByRole("combobox", { name: "Choisir une commune" });
+  await expect(choix).toBeEnabled();
+  await expect(choix.locator("option", { hasText: "Commune fictive" })).toHaveCount(1);
   await expect(choix).toHaveValue("");
   const prix = page.locator("[data-home-selection] .prix").first();
   await expect(prix).toBeInViewport({ ratio: 1 });
@@ -74,6 +83,8 @@ test("pour un proche, choisir la commune sans changer la zone de l’acheteur", 
   await expect(choix).toHaveValue(new RegExp(zones[1].id));
   await page.getByRole("button", { name: "Pour moi" }).click();
   await expect(choix).toHaveValue("");
+  await choix.selectOption({ value: zones[0].id });
+  await expect(page.locator(".home-destination-actions a")).toHaveAttribute("href", "/catalogue?zd=" + zones[0].id);
   await page.getByRole("button", { name: "Pour un proche" }).click();
   await expect(choix).toHaveValue(new RegExp(zones[1].id));
 });
