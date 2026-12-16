@@ -114,7 +114,8 @@ function HomeRow({
       </div>
       <div className={`mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 ${primary && items.length < 4 ? "lg:max-w-3xl" : "md:grid-cols-4 lg:grid-cols-6"}`}>
         {items.map((p) => (
-          <ProductCard discovery={discovery} key={p.slug} product={p} labels={cardLabels} priority={premiereImage && p === items[0]} single={primary && items.length === 1} />
+          <ProductCard discovery={discovery} key={p.slug} product={p} labels={cardLabels}
+            priority={premiereImage && p === items[0]} decoding="sync" single={primary && items.length === 1} />
         ))}
       </div>
       {subtitle && guide && <div className="home-sell mt-3 flex flex-wrap items-center gap-x-3 text-sm text-mist">

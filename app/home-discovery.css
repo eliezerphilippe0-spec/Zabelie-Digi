@@ -194,7 +194,8 @@
 .home-intent button:hover { color: var(--color-cloud); }
 .home-destination-actions > a { flex: 1 0 auto; border-radius: var(--radius-lg); }
 .home-destination-actions > a:only-child { flex: 0 1 auto; margin-inline-start: auto; padding-inline: --spacing(6); }
-.home-locality { position: relative; flex: 2 1 auto; min-width: 0; display: flex; align-items: center; }
+/* La place du champ est indépendante du plus long libellé de commune. */
+.home-locality { position: relative; flex: 2 1 50%; min-width: 0; display: flex; align-items: center; }
 .home-locality .icone { position: absolute; left: --spacing(3); pointer-events: none; }
 .home-locality select {
   min-height: --spacing(11); width: 100%; min-width: 0; padding-inline: --spacing(9) --spacing(2);
