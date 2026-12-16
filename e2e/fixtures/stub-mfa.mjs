@@ -11,9 +11,9 @@ const signingKey = "fixture-only-never-use-in-production";
 const secret = "JBSWY3DPEHPK3PXP";
 const secretBytes = Buffer.from("48656c6c6f21deadbeef", "hex");
 let writes = 0;
-const nowCode = () => {
+const totpForStep = (step) => {
   const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  counter.writeBigUInt64BE(BigInt(step));
   const digest = createHmac("sha1", secretBytes).update(counter).digest();
   const offset = digest[digest.length - 1] & 15;
   return ((digest.readUInt32BE(offset) & 0x7fffffff) % 1000000).toString().padStart(6, "0");
@@ -50,17 +50,26 @@ createServer(async (req, res) => {
   const url = new URL(req.url, "http://127.0.0.1");
   const send = (status, value) => { res.writeHead(status, { "content-type": "application/json", "content-range": "*/0" }); res.end(JSON.stringify(value)); };
   if (url.pathname === "/__sante") return send(200, { ok: true });
-  if (url.pathname === "/__code") return send(200, { code: nowCode() });
   if (url.pathname === "/__writes") return send(200, { writes });
   if (url.pathname === "/__setup" && req.method === "POST") {
     const config = await jsonBody(req);
-    const record = { id: randomUUID(), role: config.role ?? "admin", factors: config.verified ? [{ id: randomUUID(), factor_type: "totp", friendly_name: "Test authenticator", status: "verified" }] : [], authError: config.authError ?? false };
+    // Seule l'horloge TOTP est figée par scénario. Une frontière de 30 s
+    // pendant la saisie ne doit pas périmer le code du simulateur. Les jetons
+    // et les défis conservent leur horloge réelle, même en exécution parallèle.
+    const record = {
+      id: randomUUID(), role: config.role ?? "admin", authError: config.authError ?? false,
+      factors: config.verified ? [{ id: randomUUID(), factor_type: "totp", friendly_name: "Test authenticator", status: "verified" }] : [],
+      totpStep: Math.floor(Date.now() / 30_000),
+    };
     users.set(record.id, record);
     const value = session(record, config.aal ?? "aal1");
     if (config.forged) value.access_token += "invalid";
     // Le cookie peut prétendre un facteur actif ; Auth reste source de vérité.
     if (config.staleFactor) value.user.factors = [{ id: randomUUID(), status: "verified", factor_type: "totp" }];
-    return send(200, { cookie: `base64-${Buffer.from(JSON.stringify(value)).toString("base64url")}` });
+    return send(200, {
+      cookie: `base64-${Buffer.from(JSON.stringify(value)).toString("base64url")}`,
+      code: totpForStep(record.totpStep),
+    });
   }
   const token = (req.headers.authorization ?? "").replace(/^Bearer /, "");
   const user = identify(token);
@@ -83,7 +92,7 @@ createServer(async (req, res) => {
     }
     if (match[2] === "verify") {
       const body = await jsonBody(req);
-      if (challenges.get(body.challenge_id) !== factor.id || body.code !== nowCode()) return send(422, { code: "mfa_verification_failed", message: "Invalid code" });
+      if (challenges.get(body.challenge_id) !== factor.id || body.code !== totpForStep(user.totpStep)) return send(422, { code: "mfa_verification_failed", message: "Invalid code" });
       challenges.delete(body.challenge_id); factor.status = "verified";
       return send(200, session(user, "aal2"));
     }
